@@ -550,12 +550,6 @@ export default function ProductDetailPage({
                 </span>
               </div>
 
-              {/* Description */}
-              <p className="pdp-short-desc">
-                {product.description ||
-                  'Thoughtfully designed by OurOnlineDecor. Perfect for prayer rooms, living rooms, work desks, and car dashboards.'}
-              </p>
-
               {/* Variants Selector (only rendered when real options exist) */}
               {product.variants && product.variants.length > 0 && (
                 <div className="pdp-variants-section">
@@ -689,6 +683,12 @@ export default function ProductDetailPage({
                   {isFav ? 'In Wishlist' : 'Wishlist'}
                 </motion.button>
               </div>
+
+              {/* Description */}
+              <p className="pdp-short-desc">
+                {product.description ||
+                  'Thoughtfully designed by OurOnlineDecor. Perfect for prayer rooms, living rooms, work desks, and car dashboards.'}
+              </p>
 
               {/* Value Highlights */}
               <div className="pdp-value-points">
