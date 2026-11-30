@@ -27,6 +27,20 @@ import {
 } from '../services/productService';
 import './ProductDetailPage.css';
 
+// Helper to safely parse numeric price
+const parseNumericPrice = (val) => {
+  if (val == null || val === '') return null;
+  const num = typeof val === 'number' ? val : parseFloat(String(val).replace(/,/g, ''));
+  return isNaN(num) ? null : num;
+};
+
+// Helper to format price with Indian numeric separators
+const formatPriceDisplay = (val) => {
+  const num = parseNumericPrice(val);
+  if (num == null) return String(val || '0');
+  return num.toLocaleString('en-IN');
+};
+
 function StarRating({ rating, count }) {
   const stars = [];
   for (let i = 1; i <= 5; i++) {
@@ -230,17 +244,43 @@ export default function ProductDetailPage({
     return getRelatedProducts(product, 4);
   }, [product, allProducts]);
 
-  // Calculate discount percentage if valid originalPrice exists
+  // Active price: variant price if selected and valid, otherwise product base price
+  const activePriceNum = useMemo(() => {
+    if (selectedVariant?.price != null) {
+      const vPrice = parseNumericPrice(selectedVariant.price);
+      if (vPrice != null && vPrice > 0) return vPrice;
+    }
+    const pPrice = parseNumericPrice(product?.price);
+    return pPrice != null ? pPrice : 0;
+  }, [product?.price, selectedVariant?.price]);
+
+  // Active original price (MRP): variant originalPrice if valid, otherwise product originalPrice
+  const activeOriginalPriceNum = useMemo(() => {
+    if (selectedVariant?.originalPrice != null) {
+      const vOrig = parseNumericPrice(selectedVariant.originalPrice);
+      if (vOrig != null && vOrig > 0) return vOrig;
+    }
+    const pOrig = parseNumericPrice(product?.originalPrice);
+    return pOrig != null ? pOrig : null;
+  }, [product?.originalPrice, selectedVariant?.originalPrice]);
+
+  // Calculate discount percentage based on active price & active original price
   const discountPercent = useMemo(() => {
-    if (product?.originalPrice && product?.price) {
-      const orig = parseFloat(String(product.originalPrice).replace(/,/g, ''));
-      const curr = parseFloat(String(product.price).replace(/,/g, ''));
-      if (!isNaN(orig) && !isNaN(curr) && orig > curr) {
-        return Math.round(((orig - curr) / orig) * 100);
-      }
+    if (activeOriginalPriceNum && activePriceNum && activeOriginalPriceNum > activePriceNum) {
+      return Math.round(((activeOriginalPriceNum - activePriceNum) / activeOriginalPriceNum) * 100);
     }
     return null;
-  }, [product?.price, product?.originalPrice]);
+  }, [activePriceNum, activeOriginalPriceNum]);
+
+  // Active stock status (checks variant stock if selected)
+  const isVariantOutOfStock = useMemo(() => {
+    if (selectedVariant) {
+      if (selectedVariant.inStock === false) return true;
+      if (selectedVariant.stock != null && Number(selectedVariant.stock) <= 0) return true;
+      return false;
+    }
+    return product?.availability === 'out_of_stock' || product?.inStock === false;
+  }, [product?.availability, product?.inStock, selectedVariant]);
 
   if (isLoading && !product) {
     return (
@@ -290,15 +330,24 @@ export default function ProductDetailPage({
       return;
     }
 
+    if (isVariantOutOfStock) return;
+
     const itemToAdd = selectedVariant
       ? {
         ...product,
-        variant: selectedVariant.label,
-        variantId: selectedVariant.id,
+        price: activePriceNum,
+        originalPrice: activeOriginalPriceNum,
+        variant: selectedVariant.label || selectedVariant.name,
+        variantId: selectedVariant.id || selectedVariant._id,
+        selectedVariant: selectedVariant,
       }
-      : product;
+      : {
+        ...product,
+        price: activePriceNum,
+        originalPrice: activeOriginalPriceNum,
+      };
 
-    addToCart(itemToAdd, quantity);
+    addToCart(itemToAdd, quantity, selectedVariant);
     setAddedToast(true);
 
     if (cartTimerRef.current) clearTimeout(cartTimerRef.current);
@@ -479,9 +528,9 @@ export default function ProductDetailPage({
 
               {/* Price Presentation */}
               <div className="pdp-price-box">
-                <span className="pdp-price">₹{product.price}</span>
-                {product.originalPrice && (
-                  <span className="pdp-price-original">₹{product.originalPrice}</span>
+                <span className="pdp-price">₹{formatPriceDisplay(activePriceNum)}</span>
+                {activeOriginalPriceNum && activeOriginalPriceNum > activePriceNum && (
+                  <span className="pdp-price-original">₹{formatPriceDisplay(activeOriginalPriceNum)}</span>
                 )}
                 {discountPercent && (
                   <span className="pdp-discount-badge">{discountPercent}% OFF</span>
@@ -490,12 +539,14 @@ export default function ProductDetailPage({
               </div>
 
               {/* Stock / Dispatch status */}
-              <div className="pdp-status-badge">
+              <div className={`pdp-status-badge ${isVariantOutOfStock ? 'out-of-stock' : ''}`}>
                 <span className="pdp-status-dot" />
                 <span>
-                  {product.availability === 'in_stock'
+                  {isVariantOutOfStock
+                    ? 'Out of Stock – Selected option currently unavailable'
+                    : product.availability === 'in_stock'
                     ? 'In Stock – Ready to Dispatch within 24–48 Hours'
-                    : 'Available –  on order'}
+                    : 'Available – on order'}
                 </span>
               </div>
 
@@ -508,22 +559,53 @@ export default function ProductDetailPage({
               {/* Variants Selector (only rendered when real options exist) */}
               {product.variants && product.variants.length > 0 && (
                 <div className="pdp-variants-section">
-                  <label className="pdp-variants-label">Available Options / Sizes:</label>
+                  <div className="pdp-variants-header">
+                    <label className="pdp-variants-label">Available Options / Sizes:</label>
+                    {selectedVariant && (
+                      <span className="pdp-variants-selected-hint">
+                        Selected: <strong>{selectedVariant.label || selectedVariant.name}</strong>
+                        {selectedVariant.price != null && !isNaN(Number(selectedVariant.price)) && (
+                          <span className="pdp-variants-selected-price">
+                            {' '}— ₹{formatPriceDisplay(selectedVariant.price)}
+                          </span>
+                        )}
+                      </span>
+                    )}
+                  </div>
                   <div className="pdp-variants-list" role="radiogroup" aria-label="Product options">
-                    {product.variants.map((v) => (
-                      <motion.button
-                        whileHover={{ scale: 1.04 }}
-                        whileTap={{ scale: 0.96 }}
-                        key={v.id}
-                        type="button"
-                        className={`pdp-variant-chip ${selectedVariant?.id === v.id ? 'active' : ''}`}
-                        onClick={() => setSelectedVariant(v)}
-                        role="radio"
-                        aria-checked={selectedVariant?.id === v.id}
-                      >
-                        {v.label}
-                      </motion.button>
-                    ))}
+                    {product.variants.map((v) => {
+                      const vId = v.id || v._id;
+                      const selId = selectedVariant?.id || selectedVariant?._id;
+                      const isSelected = selId ? String(vId) === String(selId) : selectedVariant?.label === v.label;
+                      const vPrice = parseNumericPrice(v.price);
+                      const hasPrice = vPrice != null && vPrice > 0;
+
+                      return (
+                        <motion.button
+                          whileHover={{ scale: 1.03 }}
+                          whileTap={{ scale: 0.97 }}
+                          key={vId || v.label}
+                          type="button"
+                          className={`pdp-variant-chip ${isSelected ? 'active' : ''}`}
+                          onClick={() => {
+                            setSelectedVariant(v);
+                            if (v.image && galleryImages.length > 0) {
+                              const foundIdx = galleryImages.findIndex((img) => img === v.image);
+                              if (foundIdx > -1) setActiveImageIndex(foundIdx);
+                            }
+                          }}
+                          role="radio"
+                          aria-checked={isSelected}
+                        >
+                          <span className="pdp-variant-chip-label">{v.label || v.name}</span>
+                          {hasPrice && (
+                            <span className="pdp-variant-chip-price">
+                              ₹{formatPriceDisplay(vPrice)}
+                            </span>
+                          )}
+                        </motion.button>
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -569,14 +651,17 @@ export default function ProductDetailPage({
               {/* Primary Action Buttons */}
               <div className="pdp-actions">
                 <motion.button
-                  whileHover={{ scale: 1.02, y: -2 }}
-                  whileTap={{ scale: 0.97 }}
+                  whileHover={!isVariantOutOfStock ? { scale: 1.02, y: -2 } : {}}
+                  whileTap={!isVariantOutOfStock ? { scale: 0.97 } : {}}
                   type="button"
-                  className={`pdp-btn-add-cart ${addedToast ? 'added' : ''}`}
+                  className={`pdp-btn-add-cart ${addedToast ? 'added' : ''} ${isVariantOutOfStock ? 'disabled' : ''}`}
                   onClick={handleAddToCart}
-                  aria-label={addedToast ? "Go to cart" : "Add product to cart"}
+                  disabled={isVariantOutOfStock}
+                  aria-label={isVariantOutOfStock ? "Selected option is out of stock" : addedToast ? "Go to cart" : "Add product to cart"}
                 >
-                  {addedToast ? (
+                  {isVariantOutOfStock ? (
+                    <span>OUT OF STOCK</span>
+                  ) : addedToast ? (
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
                       <ShoppingBag size={18} /> GO TO CART →
                     </span>

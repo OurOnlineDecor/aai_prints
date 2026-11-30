@@ -142,7 +142,7 @@ export default function CheckoutPage({
   const [shippingMethod] = useState('standard');
 
   // Payment method: 'cod' | 'online'
-  const [paymentMethod, setPaymentMethod] = useState('cod');
+  const [paymentMethod, setPaymentMethod] = useState('online');
 
   // Form field errors
   const [errors, setErrors] = useState({});
@@ -1152,30 +1152,6 @@ export default function CheckoutPage({
                 </div>
 
                 <div className="checkout-radio-group">
-                  {/* Cash on Delivery */}
-                  <label
-                    className={`checkout-radio-card ${paymentMethod === 'cod' ? 'is-selected' : ''
-                      }`}
-                  >
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      value="cod"
-                      checked={paymentMethod === 'cod'}
-                      onChange={() => setPaymentMethod('cod')}
-                    />
-                    <div className="checkout-radio-content">
-                      <div className="checkout-radio-top">
-                        <span className="checkout-radio-name">
-                          <ShoppingBag size={16} />
-                          <strong>Cash on Delivery (Pay at Doorstep)</strong>
-                        </span>
-                      </div>
-                      <p className="checkout-radio-desc">
-                        Pay in cash or scan UPI QR code directly with delivery agent upon arrival.
-                      </p>
-                    </div>
-                  </label>
 
                   {/* UPI & Online Payment */}
                   <label
