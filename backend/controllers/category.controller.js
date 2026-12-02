@@ -4,24 +4,47 @@ const ApiError = require('../utils/apiError.util');
 const ApiResponse = require('../utils/apiResponse.util');
 const slugify = require('../utils/slugify.util');
 
-// @desc    Get all categories (nested with subcategories)
+// @desc    Get all categories (nested with subcategories, or customizable-only)
 // @route   GET /api/v1/categories
 // @access  Public
 const getCategories = async (req, res, next) => {
   try {
-    const { flat } = req.query;
+    const { flat, isCustomizable, isBulk } = req.query;
+
+    // Dedicated query for customizable product categories (isCustomizable: true)
+    if (isCustomizable === 'true') {
+      const categories = await Category.find({
+        isCustomizable: true,
+        isActive: true
+      }).sort({ order: 1, name: 1 });
+      return ApiResponse.send(res, 200, { categories });
+    }
+
+    // Dedicated query for bulk/wholesale categories (isBulk: true)
+    if (isBulk === 'true') {
+      const categories = await Category.find({
+        isBulk: true,
+        isActive: true
+      }).sort({ order: 1, name: 1 });
+      return ApiResponse.send(res, 200, { categories });
+    }
+
+    const customFilter =
+      isCustomizable === 'all' || isBulk === 'all'
+        ? {}
+        : { isCustomizable: { $ne: true }, isBulk: { $ne: true } };
 
     if (flat === 'true') {
-      const categories = await Category.find({ isActive: true }).sort({ order: 1, name: 1 });
+      const categories = await Category.find({ isActive: true, ...customFilter }).sort({ order: 1, name: 1 });
       return ApiResponse.send(res, 200, { categories });
     }
 
     // Top-level categories (parentCategory = null) with their subcategories populated
-    const categories = await Category.find({ parentCategory: null, isActive: true })
+    const categories = await Category.find({ parentCategory: null, isActive: true, ...customFilter })
       .sort({ order: 1, name: 1 })
       .populate({
         path: 'subcategories',
-        match: { isActive: true },
+        match: { isActive: true, ...customFilter },
         options: { sort: { order: 1, name: 1 } }
       });
 
@@ -56,7 +79,7 @@ const getCategoryBySlug = async (req, res, next) => {
 // @access  Private/Admin
 const createCategory = async (req, res, next) => {
   try {
-    const { name, description, image, parentCategory, order } = req.body;
+    const { name, description, image, parentCategory, order, isCustomizable, isBulk } = req.body;
 
     const slug = slugify(name);
     const existing = await Category.findOne({ slug });
@@ -70,7 +93,9 @@ const createCategory = async (req, res, next) => {
       description: description || '',
       image: image || null,
       parentCategory: parentCategory || null,
-      order: order || 0
+      order: order || 0,
+      isCustomizable: Boolean(isCustomizable),
+      isBulk: Boolean(isBulk)
     });
 
     return ApiResponse.send(res, 201, { category }, 'Category created successfully');
@@ -84,7 +109,7 @@ const createCategory = async (req, res, next) => {
 // @access  Private/Admin
 const updateCategory = async (req, res, next) => {
   try {
-    const { name, description, image, parentCategory, order, isActive } = req.body;
+    const { name, description, image, parentCategory, order, isActive, isCustomizable, isBulk } = req.body;
     const category = await Category.findById(req.params.id);
 
     if (!category) {
@@ -99,6 +124,8 @@ const updateCategory = async (req, res, next) => {
     if (image !== undefined) category.image = image;
     if (parentCategory !== undefined) category.parentCategory = parentCategory || null;
     if (order !== undefined) category.order = order;
+    if (isCustomizable !== undefined) category.isCustomizable = Boolean(isCustomizable);
+    if (isBulk !== undefined) category.isBulk = Boolean(isBulk);
     if (isActive !== undefined) category.isActive = isActive;
 
     await category.save();

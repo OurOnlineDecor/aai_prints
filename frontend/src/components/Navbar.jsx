@@ -226,8 +226,9 @@ export default function Navbar({
                       >
                         {link.children.map((child) => {
                           const isChildActive =
-                            Boolean(selectedCategory) &&
-                            String(selectedCategory).toLowerCase().trim() === (child.category || '').toLowerCase().trim();
+                            Boolean(resolvedCategory) &&
+                            resolvedCategory !== 'All' &&
+                            String(resolvedCategory).toLowerCase().trim() === (child.category || '').toLowerCase().trim();
 
                           return (
                             <a
@@ -236,14 +237,17 @@ export default function Navbar({
                               className={`nav-dropdown-item ${isChildActive ? 'nav-dropdown-item--active' : ''}`}
                               role="menuitem"
                               onClick={(e) => {
+                                e.preventDefault();
+                                setOpenDropdown(null);
                                 if (onNavigate) {
-                                  e.preventDefault();
                                   if (child.page === 'custom-product') {
                                     onNavigate('custom-product', child.slug);
                                   } else {
                                     onNavigate(child.page || 'shop', child.category || 'All');
                                   }
-                                  setOpenDropdown(null);
+                                } else {
+                                  const cleanPath = child.href.replace(/^#/, '');
+                                  navigate(cleanPath || '/');
                                 }
                               }}
                             >
@@ -563,8 +567,9 @@ export default function Navbar({
                       <div className="mobile-sub-list">
                         {link.children.map((child) => {
                           const isChildActive =
-                            Boolean(selectedCategory) &&
-                            String(selectedCategory).toLowerCase().trim() === (child.category || '').toLowerCase().trim();
+                            Boolean(resolvedCategory) &&
+                            resolvedCategory !== 'All' &&
+                            String(resolvedCategory).toLowerCase().trim() === (child.category || '').toLowerCase().trim();
 
                           return (
                             <a

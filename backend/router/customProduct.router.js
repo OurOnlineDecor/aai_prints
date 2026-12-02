@@ -25,6 +25,12 @@ router.post(
     body('name').trim().notEmpty().withMessage('Product name is required'),
     body('requirements').trim().notEmpty().withMessage('Product requirements instruction is required'),
     body('images').isArray({ min: 1 }).withMessage('At least one product photo is required'),
+    body().custom((val) => {
+      if (!val.category && !val.categoryRef && !val.categoryId) {
+        throw new Error('Customizable category is required');
+      }
+      return true;
+    }),
   ],
   validate,
   createCustomProduct

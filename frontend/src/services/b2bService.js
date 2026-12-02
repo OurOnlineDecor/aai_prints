@@ -8,6 +8,8 @@ export const DEFAULT_B2B_PRODUCTS = [];
 
 export const B2B_CATEGORIES = [
   'All',
+  'Corrugated Box',
+  'Fresh Wrap',
   'Corporate Gifting',
   'Hotel & Temple Decor',
   'Bulk Wall Art',

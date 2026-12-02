@@ -260,6 +260,80 @@ const seedCategories = async () => {
         parentCategory: parentMap['personalized'],
         order: 3,
         isActive: true
+      },
+
+      // Customizable Product Categories (isCustomizable: true)
+      {
+        name: 'Mugs',
+        slug: 'mugs',
+        description: 'Personalized photo and message printed ceramic mugs',
+        image: '/new-images/cat-gift-combos.jpg',
+        parentCategory: parentMap['personalized'],
+        order: 1,
+        isCustomizable: true,
+        isActive: true
+      },
+      {
+        name: 'Tshirt',
+        slug: 'tshirt',
+        description: 'Custom printed t-shirts with personalized graphics and text',
+        image: '/new-images/cat-gift-combos.jpg',
+        parentCategory: parentMap['personalized'],
+        order: 2,
+        isCustomizable: true,
+        isActive: true
+      },
+      {
+        name: 'Frames',
+        slug: 'frames',
+        description: 'Customized photo frames and backlit personalized frames',
+        image: '/new-images/cat-backlit-led-frames.jpg',
+        parentCategory: parentMap['personalized'],
+        order: 3,
+        isCustomizable: true,
+        isActive: true
+      },
+      {
+        name: 'Wall hanging',
+        slug: 'wall-hanging',
+        description: 'Custom engraved and personalized devotional & home wall hangings',
+        image: '/new-images/cat-wall-hangings.jpg',
+        parentCategory: parentMap['personalized'],
+        order: 4,
+        isCustomizable: true,
+        isActive: true
+      },
+      {
+        name: 'Bottle',
+        slug: 'bottle',
+        description: 'Custom engraved and printed insulated bottles',
+        image: '/new-images/cat-gift-combos.jpg',
+        parentCategory: parentMap['personalized'],
+        order: 5,
+        isCustomizable: true,
+        isActive: true
+      },
+
+      // Bulk / Wholesale Packaging Categories (isBulk: true)
+      {
+        name: 'Corrugated Box',
+        slug: 'corrugated-box',
+        description: 'Wholesale heavy-duty corrugated shipping & packaging boxes',
+        image: '/new-images/cat-gift-combos.jpg',
+        parentCategory: null,
+        order: 1,
+        isBulk: true,
+        isActive: true
+      },
+      {
+        name: 'Fresh Wrap',
+        slug: 'fresh-wrap',
+        description: 'Wholesale food-grade fresh wrap & protective packaging rolls',
+        image: '/new-images/cat-gift-combos.jpg',
+        parentCategory: null,
+        order: 2,
+        isBulk: true,
+        isActive: true
       }
     ];
 

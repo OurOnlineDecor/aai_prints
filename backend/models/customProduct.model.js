@@ -36,10 +36,17 @@ const customProductSchema = new mongoose.Schema(
       required: [true, 'Product requirements instruction text is required'],
       trim: true,
     },
+    categoryRef: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Category',
+      required: [true, 'Customizable category reference is required'],
+      index: true,
+    },
     category: {
       type: String,
       trim: true,
-      default: 'Personalized Decor',
+      required: [true, 'Product category is required'],
+      index: true,
     },
     price: {
       type: Number,
@@ -80,5 +87,40 @@ const customProductSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+// Rely on Category documents with isCustomizable: true
+customProductSchema.pre('validate', async function () {
+  const Category = mongoose.model('Category');
+  let catDoc = null;
+
+  if (this.categoryRef) {
+    catDoc = await Category.findOne({
+      _id: this.categoryRef,
+      isCustomizable: true,
+      isActive: true,
+    });
+  } else if (this.category) {
+    const clean = String(this.category).trim();
+    const escaped = clean.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
+    catDoc = await Category.findOne({
+      isCustomizable: true,
+      isActive: true,
+      $or: [
+        { slug: clean.toLowerCase() },
+        { name: { $regex: new RegExp(`^${escaped}$`, 'i') } },
+      ],
+    });
+  }
+
+  if (!catDoc) {
+    this.invalidate(
+      'categoryRef',
+      'Product category must reference an active customizable category in the database.'
+    );
+  } else {
+    this.categoryRef = catDoc._id;
+    this.category = catDoc.name;
+  }
+});
 
 module.exports = mongoose.model('CustomProduct', customProductSchema);

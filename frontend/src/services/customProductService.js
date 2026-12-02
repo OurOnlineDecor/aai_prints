@@ -13,11 +13,33 @@ export { API_BASE };
 export const FALLBACK_CUSTOM_PRODUCTS = [];
 
 /**
+ * Fetch active customizable categories from DB (Category with isCustomizable: true)
+ */
+export async function fetchCustomizableCategories() {
+  try {
+    const data = await api.get('/categories?isCustomizable=true');
+    const cats = data?.data?.categories || data?.categories;
+    if (Array.isArray(cats)) {
+      return cats;
+    }
+    return [];
+  } catch (err) {
+    console.warn('[CustomProductService] Fetching customizable categories failed:', err.message);
+    return [];
+  }
+}
+
+/**
  * Fetch all active customizable products
  */
-export async function fetchCustomProducts() {
+export async function fetchCustomProducts(params = {}) {
   try {
-    const data = await api.get('/custom-products');
+    const searchParams = new URLSearchParams();
+    if (params.category && params.category !== 'All') searchParams.set('category', params.category);
+    if (params.search) searchParams.set('search', params.search);
+    if (params.sort) searchParams.set('sort', params.sort);
+    const qs = searchParams.toString();
+    const data = await api.get(`/custom-products${qs ? `?${qs}` : ''}`);
     const prods = data?.data?.customProducts || data?.customProducts;
     if (Array.isArray(prods)) {
       return prods;

@@ -33,6 +33,16 @@ const categorySchema = new mongoose.Schema(
       type: Number,
       default: 0
     },
+    isCustomizable: {
+      type: Boolean,
+      default: false,
+      index: true
+    },
+    isBulk: {
+      type: Boolean,
+      default: false,
+      index: true
+    },
     isActive: {
       type: Boolean,
       default: true

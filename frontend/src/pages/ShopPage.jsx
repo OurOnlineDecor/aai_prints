@@ -7,6 +7,7 @@ import { useWishlist } from '../context/WishlistContext';
 import { useAuth } from '../context/AuthContext';
 import { fetchCatalogProducts, getAllProducts } from '../services/productService';
 import { fetchCustomProducts } from '../services/customProductService';
+import { CUSTOMIZABLE_CATEGORIES } from '../data/navigationConfig';
 import './ShopPage.css';
 
 function StarRating({ rating, count }) {
@@ -102,9 +103,9 @@ export default function ShopPage({
     }
   }, [propProducts.length, activeCategory, sortBy, searchQuery, minPrice, maxPrice]);
 
-  // Fetch custom products on demand if Personalized category is accessed
+  // Fetch custom products on demand for catalog, Personalized, and customizable subcategories
   useEffect(() => {
-    if (propCustomProducts.length === 0 && (activeCategory === 'Personalized' || activeCategory === 'All')) {
+    if (propCustomProducts.length === 0) {
       let isMounted = true;
       fetchCustomProducts().then((items) => {
         if (isMounted && Array.isArray(items)) {
@@ -115,7 +116,7 @@ export default function ShopPage({
         isMounted = false;
       };
     }
-  }, [propCustomProducts.length, activeCategory]);
+  }, [propCustomProducts.length]);
 
   const products = propProducts.length > 0 ? propProducts : loadedProducts;
   const customProducts = propCustomProducts.length > 0 ? propCustomProducts : loadedCustomProducts;
@@ -142,7 +143,7 @@ export default function ShopPage({
       ...cp,
       id: cp._id || cp.id || cp.slug,
       image: (Array.isArray(cp.images) && cp.images[0]) || cp.image || '',
-      category: cp.category || 'Personalized',
+      category: cp.category || cp.categoryRef?.name || 'Personalized',
       rating: cp.rating || 4.9,
       reviews: cp.reviews || 24,
       isCustomProduct: true,
@@ -164,7 +165,7 @@ export default function ShopPage({
     return ['All', ...Array.from(cats)];
   }, [products]);
 
-  // Map subcategories per category
+  // Map subcategories per category (including customizable product categories under Personalized)
   const subcategoryMap = useMemo(() => {
     const map = {};
     allCombinedProducts.forEach((p) => {
@@ -177,6 +178,7 @@ export default function ShopPage({
     Object.keys(map).forEach((cat) => {
       result[cat] = Array.from(map[cat]);
     });
+    result['Personalized'] = [...CUSTOMIZABLE_CATEGORIES];
     return result;
   }, [allCombinedProducts]);
 
@@ -351,7 +353,9 @@ export default function ShopPage({
     if (activeSubcategory) {
       const subTarget = activeSubcategory.toLowerCase().trim();
       result = result.filter(
-        (p) => (p.subcategory || '').toLowerCase().trim() === subTarget
+        (p) =>
+          (p.subcategory || '').toLowerCase().trim() === subTarget ||
+          (p.isCustomProduct && (p.category || '').toLowerCase().trim() === subTarget)
       );
     }
 
@@ -539,7 +543,7 @@ export default function ShopPage({
             </p>
           </div>
           <div className="shop-header-count">
-            Showing <strong>{filteredProducts.length}</strong> of <strong>{products.length}</strong> {products.length === 1 ? 'item' : 'items'}
+            Showing <strong>{filteredProducts.length}</strong> of <strong>{allCombinedProducts.length}</strong> {allCombinedProducts.length === 1 ? 'item' : 'items'}
           </div>
         </header>
 
@@ -720,8 +724,12 @@ export default function ShopPage({
                       {isCatActive && subcats.length > 0 && (
                         <ul className="subcategory-filter-list">
                           {subcats.map((sub) => {
-                            const subCount = products.filter(
-                              (p) => p.category === cat && p.subcategory === sub
+                            const subCount = allCombinedProducts.filter(
+                              (p) =>
+                                (p.category === cat && p.subcategory === sub) ||
+                                (cat === 'Personalized' &&
+                                  p.isCustomProduct &&
+                                  (p.category || '').toLowerCase().trim() === sub.toLowerCase().trim())
                             ).length;
                             const isSubActive = activeSubcategory === sub;
 
@@ -851,7 +859,7 @@ export default function ShopPage({
                 ))}
               </div>
             ) : filteredProducts.length === 0 ? (
-              products.length === 0 ? (
+              allCombinedProducts.length === 0 ? (
                 /* Entire Store Has 0 Products (Clean Empty Catalogue State) */
                 <div className="shop-no-results">
                   <div className="no-results-icon" aria-hidden="true">

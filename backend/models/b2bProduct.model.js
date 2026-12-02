@@ -49,7 +49,9 @@ const b2bProductSchema = new mongoose.Schema(
         'Reseller Packs',
         'Custom Brass Crafts',
         'Car Decor Master Packs',
-        'Festive Combos'
+        'Festive Combos',
+        'Corrugated Box',
+        'Fresh Wrap'
       ],
       default: 'Corporate Gifting',
       index: true

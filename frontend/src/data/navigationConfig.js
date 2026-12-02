@@ -53,7 +53,20 @@ export const CATEGORY_TO_PARENT_NAV = {
   'personalized': 'CUSTOMIZATION',
   'customization': 'CUSTOMIZATION',
   'custom': 'CUSTOMIZATION',
+  'mugs': 'CUSTOMIZATION',
+  'tshirt': 'CUSTOMIZATION',
+  'frames': 'CUSTOMIZATION',
+  'wall hanging': 'CUSTOMIZATION',
+  'bottle': 'CUSTOMIZATION',
 };
+
+export const CUSTOMIZABLE_CATEGORIES = [
+  'Mugs',
+  'Tshirt',
+  'Frames',
+  'Wall hanging',
+  'Bottle',
+];
 
 /**
  * Computes the single canonical active top-level nav link.
@@ -80,7 +93,20 @@ export const getActiveNavLabel = (currentPage, selectedCategory) => {
 export const navLinks = [
   { label: 'HOME', href: '/', page: 'home', category: 'All', hasDropdown: false },
   { label: 'SHOP', href: '/shop', page: 'shop', category: 'All', hasDropdown: false },
-  { label: 'CUSTOMIZATION', href: '/shop?category=Personalized', page: 'shop', category: 'Personalized', hasDropdown: false },
+  {
+    label: 'CUSTOMIZATION',
+    href: '/shop?category=Personalized',
+    page: 'shop',
+    category: 'Personalized',
+    hasDropdown: true,
+    children: [
+      { label: 'Mugs', href: '/shop?category=Mugs', category: 'Mugs' },
+      { label: 'Tshirt', href: '/shop?category=Tshirt', category: 'Tshirt' },
+      { label: 'Frames', href: '/shop?category=Frames', category: 'Frames' },
+      { label: 'Wall hanging', href: '/shop?category=Wall%20hanging', category: 'Wall hanging' },
+      { label: 'Bottle', href: '/shop?category=Bottle', category: 'Bottle' },
+    ]
+  },
   {
     label: 'DEVOTIONAL',
     href: '/shop?category=Devotional',

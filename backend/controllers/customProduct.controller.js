@@ -1,10 +1,32 @@
 const CustomProduct = require('../models/customProduct.model');
+const Category = require('../models/category.model');
 const ApiError = require('../utils/apiError.util');
 const ApiResponse = require('../utils/apiResponse.util');
 const slugify = require('../utils/slugify.util');
 
 // Helper to escape user search queries and prevent ReDoS
 const escapeRegex = (str) => str.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
+
+// Helper to resolve an active customizable Category document by ID, slug, or name
+const resolveCustomizableCategory = async (categoryInput) => {
+  if (!categoryInput) return null;
+  const raw = String(categoryInput).trim();
+  if (!raw) return null;
+
+  if (raw.match(/^[0-9a-fA-F]{24}$/)) {
+    return await Category.findOne({ _id: raw, isCustomizable: true, isActive: true });
+  }
+
+  const escaped = escapeRegex(raw);
+  return await Category.findOne({
+    isCustomizable: true,
+    isActive: true,
+    $or: [
+      { slug: raw.toLowerCase() },
+      { name: { $regex: new RegExp(`^${escaped}$`, 'i') } },
+    ],
+  });
+};
 
 /**
  * @desc    Get all active custom products
@@ -16,17 +38,31 @@ const getCustomProducts = async (req, res, next) => {
     const { category, search, sort = 'order' } = req.query;
     const query = { isActive: true, isDeleted: false };
 
-    if (category && category !== 'All') {
-      query.category = category;
+    if (category && category !== 'All' && category.toLowerCase() !== 'personalized') {
+      const catDoc = await resolveCustomizableCategory(category);
+      if (catDoc) {
+        query.$or = [
+          { categoryRef: catDoc._id },
+          { category: { $regex: new RegExp(`^${escapeRegex(catDoc.name)}$`, 'i') } },
+        ];
+      } else {
+        query.category = { $regex: new RegExp(`^${escapeRegex(category.trim())}$`, 'i') };
+      }
     }
 
     if (search && search.trim().length > 0) {
       const sanitized = escapeRegex(search.trim());
-      query.$or = [
+      const searchOr = [
         { name: { $regex: sanitized, $options: 'i' } },
         { requirements: { $regex: sanitized, $options: 'i' } },
         { description: { $regex: sanitized, $options: 'i' } },
       ];
+      if (query.$or) {
+        query.$and = [{ $or: query.$or }, { $or: searchOr }];
+        delete query.$or;
+      } else {
+        query.$or = searchOr;
+      }
     }
 
     let sortOption = { order: 1, createdAt: -1 };
@@ -34,7 +70,9 @@ const getCustomProducts = async (req, res, next) => {
     if (sort === 'price-desc') sortOption = { price: -1 };
     if (sort === 'newest') sortOption = { createdAt: -1 };
 
-    const customProducts = await CustomProduct.find(query).sort(sortOption);
+    const customProducts = await CustomProduct.find(query)
+      .populate('categoryRef', 'name slug isCustomizable')
+      .sort(sortOption);
 
     return ApiResponse.send(
       res,
@@ -58,9 +96,11 @@ const getCustomProductBySlugOrId = async (req, res, next) => {
     let customProduct;
 
     if (idOrSlug.match(/^[0-9a-fA-F]{24}$/)) {
-      customProduct = await CustomProduct.findOne({ _id: idOrSlug, isDeleted: false });
+      customProduct = await CustomProduct.findOne({ _id: idOrSlug, isDeleted: false })
+        .populate('categoryRef', 'name slug isCustomizable');
     } else {
-      customProduct = await CustomProduct.findOne({ slug: idOrSlug.toLowerCase(), isDeleted: false });
+      customProduct = await CustomProduct.findOne({ slug: idOrSlug.toLowerCase(), isDeleted: false })
+        .populate('categoryRef', 'name slug isCustomizable');
     }
 
     if (!customProduct) {
@@ -90,6 +130,8 @@ const createCustomProduct = async (req, res, next) => {
       images,
       requirements,
       category,
+      categoryRef,
+      categoryId,
       price,
       originalPrice,
       description,
@@ -99,6 +141,16 @@ const createCustomProduct = async (req, res, next) => {
 
     if (!name || !requirements) {
       return next(new ApiError(400, 'Product name and requirements are required.'));
+    }
+
+    const catDoc = await resolveCustomizableCategory(categoryRef || categoryId || category);
+    if (!catDoc) {
+      return next(
+        new ApiError(
+          400,
+          'Please select a valid customizable category (Mugs, Tshirt, Frames, Wall hanging, Bottle).'
+        )
+      );
     }
 
     let slug = slugify(name);
@@ -112,13 +164,16 @@ const createCustomProduct = async (req, res, next) => {
       slug,
       images: Array.isArray(images) && images.length > 0 ? images : ['/new-images/product-placeholder.jpg'],
       requirements,
-      category: category || 'Personalized Decor',
+      categoryRef: catDoc._id,
+      category: catDoc.name,
       price: Number(price) || 0,
       originalPrice: originalPrice ? Number(originalPrice) : null,
       description: description || '',
       whatsappNumber: whatsappNumber || '917014945523',
       order: Number(order) || 0,
     });
+
+    await customProduct.populate('categoryRef', 'name slug isCustomizable');
 
     return ApiResponse.send(
       res,
@@ -145,10 +200,25 @@ const updateCustomProduct = async (req, res, next) => {
       updates.slug = slugify(updates.name);
     }
 
+    const incomingCat = updates.categoryRef || updates.categoryId || updates.category;
+    if (incomingCat) {
+      const catDoc = await resolveCustomizableCategory(incomingCat);
+      if (!catDoc) {
+        return next(
+          new ApiError(
+            400,
+            'Please select a valid customizable category (Mugs, Tshirt, Frames, Wall hanging, Bottle).'
+          )
+        );
+      }
+      updates.categoryRef = catDoc._id;
+      updates.category = catDoc.name;
+    }
+
     const customProduct = await CustomProduct.findByIdAndUpdate(id, updates, {
       new: true,
       runValidators: true,
-    });
+    }).populate('categoryRef', 'name slug isCustomizable');
 
     if (!customProduct) {
       return next(new ApiError(404, 'Customizable product not found'));

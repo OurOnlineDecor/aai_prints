@@ -92,8 +92,18 @@ export default function CustomProductDetailPage({
   const handleBackToShop = () => {
     if (onNavigateShop) {
       onNavigateShop();
+    } else if (product?.category) {
+      navigate(`/shop?category=${encodeURIComponent(product.category)}`);
     } else {
       navigate('/shop?category=Personalized');
+    }
+  };
+
+  const handleGoHome = () => {
+    if (onNavigateHome) {
+      onNavigateHome();
+    } else {
+      navigate('/');
     }
   };
 
@@ -147,13 +157,21 @@ export default function CustomProductDetailPage({
       {/* ── Breadcrumb Navigation ── */}
       <nav className="custom-pdp-breadcrumb" aria-label="Breadcrumb">
         <div className="custom-pdp-container">
-          <button type="button" className="breadcrumb-link" onClick={onNavigateHome}>
+          <button type="button" className="breadcrumb-link" onClick={handleGoHome}>
             Home
           </button>
           <span className="breadcrumb-separator">/</span>
-          <button type="button" className="breadcrumb-link" onClick={onNavigateShop}>
+          <button type="button" className="breadcrumb-link" onClick={() => navigate('/shop?category=Personalized')}>
             Customization
           </button>
+          {product.category && (
+            <>
+              <span className="breadcrumb-separator">/</span>
+              <button type="button" className="breadcrumb-link" onClick={handleBackToShop}>
+                {product.category}
+              </button>
+            </>
+          )}
           <span className="breadcrumb-separator">/</span>
           <span className="breadcrumb-current">{product.name}</span>
         </div>

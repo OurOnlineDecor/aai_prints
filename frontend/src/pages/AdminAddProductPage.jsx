@@ -34,15 +34,18 @@ import {
   ChevronRight,
   Star,
   GripVertical,
+  Filter,
 } from 'lucide-react';
 import { api } from '../services/api';
 import { exportOrdersToExcel } from '../utils/excelExport';
 import { fetchAllProducts } from '../services/productService';
 import {
   fetchCustomProducts,
+  fetchCustomizableCategories,
   createCustomProduct,
   deleteCustomProduct,
 } from '../services/customProductService';
+import { CUSTOMIZABLE_CATEGORIES } from '../data/navigationConfig';
 import {
   fetchAllOrdersAdmin,
   updateOrderStatusAdmin,
@@ -150,11 +153,14 @@ export default function AdminAddProductPage({
   const [isLoadingCustomProducts, setIsLoadingCustomProducts] = useState(false);
   const [customSubTab, setCustomSubTab] = useState('list'); // 'list' | 'add'
   const [customSearchQuery, setCustomSearchQuery] = useState('');
+  const [customCategoryFilter, setCustomCategoryFilter] = useState('All');
+  const [customCategoriesList, setCustomCategoriesList] = useState([]);
+  const [isLoadingCustomCategories, setIsLoadingCustomCategories] = useState(false);
 
   // Form fields for adding Custom Product
   const [customName, setCustomName] = useState('');
   const [customRequirements, setCustomRequirements] = useState('');
-  const [customCategory, setCustomCategory] = useState('Custom Frames');
+  const [customCategory, setCustomCategory] = useState(CUSTOMIZABLE_CATEGORIES[0]);
   const [customPrice, setCustomPrice] = useState('');
   const [customOriginalPrice, setCustomOriginalPrice] = useState('');
   const [customWhatsAppNumber, setCustomWhatsAppNumber] = useState('917014945523');
@@ -183,6 +189,27 @@ export default function AdminAddProductPage({
 
   useEffect(() => {
     loadCustomProducts();
+
+    let isMounted = true;
+    async function loadCustomizableCategories() {
+      try {
+        setIsLoadingCustomCategories(true);
+        const list = await fetchCustomizableCategories();
+        if (isMounted && Array.isArray(list) && list.length > 0) {
+          setCustomCategoriesList(list);
+          setCustomCategory(list[0].name);
+        }
+      } catch (err) {
+        console.warn('[AdminAddProductPage] Could not load customizable categories:', err);
+      } finally {
+        if (isMounted) setIsLoadingCustomCategories(false);
+      }
+    }
+    loadCustomizableCategories();
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   // ── Customer Orders Hub State ──
@@ -458,11 +485,15 @@ export default function AdminAddProductPage({
 
     try {
       setIsSubmittingCustom(true);
+      const selectedCatObj = customCategoriesList.find(
+        (c) => c.name === customCategory || c._id === customCategory
+      );
       const payload = {
         name: customName.trim(),
         requirements: customRequirements.trim(),
         images: imageList,
-        category: customCategory.trim() || 'Personalized Decor',
+        category: selectedCatObj ? selectedCatObj.name : customCategory.trim(),
+        categoryRef: selectedCatObj ? selectedCatObj._id : undefined,
         price: customPrice ? Number(customPrice) : 0,
         originalPrice: customOriginalPrice ? Number(customOriginalPrice) : null,
         whatsappNumber: customWhatsAppNumber.trim() || '917014945523',
@@ -479,7 +510,7 @@ export default function AdminAddProductPage({
       // Reset form
       setCustomName('');
       setCustomRequirements('');
-      setCustomCategory('Custom Frames');
+      setCustomCategory(customCategoriesList[0]?.name || CUSTOMIZABLE_CATEGORIES[0]);
       setCustomPrice('');
       setCustomOriginalPrice('');
       setCustomWhatsAppNumber('917014945523');
@@ -531,15 +562,22 @@ export default function AdminAddProductPage({
 
   const filteredCustomProducts = useMemo(() => {
     return customProducts.filter((p) => {
+      const catName = p.category || p.categoryRef?.name || '';
+      const matchesCat =
+        customCategoryFilter === 'All' ||
+        catName.toLowerCase() === customCategoryFilter.toLowerCase();
+
+      if (!matchesCat) return false;
+
       const q = customSearchQuery.toLowerCase().trim();
       if (!q) return true;
       return (
         (p.name && p.name.toLowerCase().includes(q)) ||
-        (p.category && p.category.toLowerCase().includes(q)) ||
+        (catName && catName.toLowerCase().includes(q)) ||
         (p.requirements && p.requirements.toLowerCase().includes(q))
       );
     });
-  }, [customProducts, customSearchQuery]);
+  }, [customProducts, customSearchQuery, customCategoryFilter]);
 
   // ── Load Categories ──
   useEffect(() => {
@@ -1997,7 +2035,7 @@ export default function AdminAddProductPage({
                   </button>
                 </div>
 
-                {/* Search Bar */}
+                {/* Search & Category Filter Bar */}
                 <div className="admin-product-toolbar">
                   <div className="admin-product-search-box" style={{ maxWidth: '440px' }}>
                     <Search size={16} style={{ color: '#94a3b8' }} />
@@ -2017,6 +2055,26 @@ export default function AdminAddProductPage({
                         ×
                       </button>
                     )}
+                  </div>
+
+                  <div className="admin-product-filter-group">
+                    <Filter size={15} style={{ color: '#64748b' }} />
+                    <label>Filter Category:</label>
+                    <select
+                      value={customCategoryFilter}
+                      onChange={(e) => setCustomCategoryFilter(e.target.value)}
+                      className="admin-product-filter-select"
+                    >
+                      <option value="All">All Custom Categories</option>
+                      {(customCategoriesList.length > 0
+                        ? customCategoriesList.map((c) => c.name)
+                        : CUSTOMIZABLE_CATEGORIES
+                      ).map((catName) => (
+                        <option key={catName} value={catName}>
+                          {catName}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
 
@@ -2093,7 +2151,7 @@ export default function AdminAddProductPage({
 
                               <td>
                                 <span className="admin-cat-pill">
-                                  {p.category || 'Personalized Decor'}
+                                  {p.category || p.categoryRef?.name || 'Uncategorized'}
                                 </span>
                               </td>
 
@@ -2193,21 +2251,31 @@ export default function AdminAddProductPage({
 
                       <div className="form-field">
                         <label>
-                          Category <span className="req">*</span>
+                          Customization Category <span className="req">*</span>
                         </label>
                         <select
+                          required
                           value={customCategory}
                           onChange={(e) => setCustomCategory(e.target.value)}
                           className="form-select"
+                          disabled={isLoadingCustomCategories}
                         >
-                          <option value="Custom Frames">Custom Frames</option>
-                          <option value="Custom Clocks">Custom Clocks</option>
-                          <option value="Custom Car Decor">Custom Car Decor</option>
-                          <option value="Personalized Decor">Personalized Decor</option>
-                          <option value="Acrylic Art">Acrylic Art</option>
-                          <option value="Devotional Gifts">Devotional Gifts</option>
+                          {isLoadingCustomCategories ? (
+                            <option value="">Loading categories...</option>
+                          ) : (
+                            (customCategoriesList.length > 0
+                              ? customCategoriesList
+                              : CUSTOMIZABLE_CATEGORIES.map((name) => ({ _id: name, name }))
+                            ).map((cat) => (
+                              <option key={cat._id || cat.name} value={cat.name}>
+                                {cat.name}
+                              </option>
+                            ))
+                          )}
                         </select>
-                        <p className="field-hint">Category grouping for the customization hub.</p>
+                        <p className="field-hint">
+                          Loaded from database customizable categories (Mugs, Tshirt, Frames, Wall hanging, Bottle).
+                        </p>
                       </div>
 
                       <div className="form-field">
