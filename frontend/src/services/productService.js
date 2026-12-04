@@ -395,7 +395,7 @@ export function getDevotionalProducts() {
 export function getWallAndCarProducts() {
   return liveProductsCache.filter(
     (p) =>
-      p.category === 'Metal Wall Art' ||
+      p.category === 'Framed Art' ||
       p.category === 'Dashboard Idols' ||
       p.category === 'Car Hangings' ||
       p.category === 'Wall Clocks'

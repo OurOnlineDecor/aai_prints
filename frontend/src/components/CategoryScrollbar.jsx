@@ -13,7 +13,6 @@ const categories = [
   { label: 'Dashboard Idols', img: '/new-images/cat-dashboard-idols.jpg', href: '/shop?category=Dashboard%20Idols' },
   { label: 'Car Hangings', img: '/new-images/cat-car-hangings.jpg', href: '/shop?category=Car%20Hangings' },
   { label: 'Framed Wall Art', img: '/new-images/cat-framed-wall-art.jpg', href: '/shop?category=Framed%20Wall%20Art' },
-  { label: 'Metal Wall Art', img: '/new-images/cat-metal-wall-art.jpg', href: '/shop?category=Metal%20Wall%20Art' },
   { label: 'Wall Clocks', img: '/new-images/cat-wall-clocks.jpg', href: '/shop?category=Wall%20Clocks' },
   { label: 'Desk Standees', img: '/new-images/cat-desk-standees.jpg', href: '/shop?category=Desk%20Standees' },
   { label: 'Gift Combos', img: '/new-images/cat-gift-combos.jpg', href: '/shop?category=Gifts' },

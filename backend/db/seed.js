@@ -98,7 +98,7 @@ const seedData = async () => {
     const catWallDecor = await Category.create({
       name: 'Wall Decor',
       slug: 'wall-decor',
-      description: ' wall art, laser-cut metal sculptures, and clocks',
+      description: 'Artistic wall hangings, framed prints, and clocks',
       order: 3
     });
 
@@ -133,18 +133,11 @@ const seedData = async () => {
         order: 3
       },
       {
-        name: 'Metal Wall Art',
-        slug: 'metal-wall-art',
-        description: 'Laser-cut heavy-gauge wrought iron wall sculptures',
-        parentCategory: catWallDecor._id,
-        order: 1
-      },
-      {
         name: 'Wall Clocks',
         slug: 'wall-clocks',
         description: 'Silent quartz movement modern decorative clocks',
         parentCategory: catWallDecor._id,
-        order: 2
+        order: 1
       },
       {
         name: 'Dashboard Idols',

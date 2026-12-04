@@ -54,10 +54,10 @@ async function seedReels() {
         productIndex: Math.min(2, products.length - 1)
       },
       {
-        title: 'Ginkgo Botanical Precision Metal Art',
+        title: 'Ginkgo Botanical Sculpted Wall Art',
         videoUrl: 'https://assets.mixkit.co/videos/preview/mixkit-golden-light-illuminating-abstract-decorations-43422-large.mp4',
         thumbnailUrl: products[3]?.image || 'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?w=800&auto=format&fit=crop&q=80',
-        caption: 'Luxury metallic wall installation inspired by organic botanicals. Matte champagne gold finish.',
+        caption: 'Luxury sculpted wall installation inspired by organic botanicals. Matte champagne gold finish.',
         duration: 20,
         aspectRatio: '9:16',
         order: 4,

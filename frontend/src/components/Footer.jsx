@@ -50,7 +50,7 @@ export default function Footer({ onNavigate }) {
     { label: 'Illuminated Backlit LED Frames', category: 'Backlit LED Frames' },
     { label: 'Car Dashboard Idols', category: 'Dashboard Idols' },
     { label: 'Car Hangings', category: 'Car Hangings' },
-    { label: 'Metal Wall Art Craft', category: 'Metal Wall Art' },
+    { label: 'Framed Wall Art', category: 'Framed Art' },
     { label: 'Designer Wall Clocks', category: 'Wall Clocks' },
     { label: 'Desk Standees & Gifts', category: 'Desk Standees' },
   ];

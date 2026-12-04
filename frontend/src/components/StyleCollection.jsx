@@ -24,11 +24,6 @@ const collections = [
     image: '/new-images/cat-framed-wall-art.jpg',
   },
   {
-    label: 'Metal Wall Art',
-    category: 'Metal Wall Art',
-    image: '/new-images/cat-metal-wall-art.jpg',
-  },
-  {
     label: 'Wall Clocks',
     category: 'Wall Clocks',
     image: '/new-images/cat-wall-clocks.jpg',

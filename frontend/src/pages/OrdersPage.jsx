@@ -559,7 +559,7 @@ export default function OrdersPage() {
           <p>
             {searchQuery || statusFilter !== 'all'
               ? 'No orders match your search or filter criteria. Try clearing your search.'
-              : 'You haven’t placed any orders yet. Discover our curated collection of spiritual canvas art, metallic wall decor, and artisan clocks.'}
+              : 'You haven’t placed any orders yet. Discover our curated collection of spiritual canvas art, framed wall decor, and artisan clocks.'}
           </p>
           <div className="orders-empty-buttons">
             {(searchQuery || statusFilter !== 'all') ? (

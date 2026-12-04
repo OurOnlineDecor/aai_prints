@@ -32,7 +32,6 @@ export const CATEGORY_TO_PARENT_NAV = {
   // Wall Decor
   'wall decor': 'WALL DECOR',
   'wall décor': 'WALL DECOR',
-  'metal wall art': 'WALL DECOR',
   'wall clocks': 'WALL DECOR',
   'framed art': 'WALL DECOR',
   'framed wall art': 'WALL DECOR',
@@ -139,7 +138,6 @@ export const navLinks = [
     category: 'Wall Decor',
     hasDropdown: true,
     children: [
-      { label: 'Metal Wall Art', href: '/shop?category=Metal%20Wall%20Art', category: 'Metal Wall Art' },
       { label: 'Wall Clocks', href: '/shop?category=Wall%20Clocks', category: 'Wall Clocks' },
       { label: 'Framed Art', href: '/shop?category=Framed%20Art', category: 'Framed Art' },
     ]

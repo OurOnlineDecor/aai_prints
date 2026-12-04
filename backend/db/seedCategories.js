@@ -40,8 +40,8 @@ const seedCategories = async () => {
       {
         name: 'Wall Decor',
         slug: 'wall-decor',
-        description: 'Artistic wall hangings, laser-cut metal sculptures, and clocks',
-        image: '/new-images/cat-metal-wall-art.jpg',
+        description: 'Artistic wall hangings, framed prints, and designer clocks',
+        image: '/new-images/cat-framed-wall-art.jpg',
         order: 3,
         isActive: true
       },
@@ -148,21 +148,12 @@ const seedCategories = async () => {
 
       // Wall Decor Subcategories
       {
-        name: 'Metal Wall Art',
-        slug: 'metal-wall-art',
-        description: 'Precision laser-cut architectural steel and wrought iron art',
-        image: '/new-images/cat-metal-wall-art.jpg',
-        parentCategory: parentMap['wall-decor'],
-        order: 1,
-        isActive: true
-      },
-      {
         name: 'Wall Clocks',
         slug: 'wall-clocks',
         description: 'Silent sweep quartz movement designer decorative wall clocks',
         image: '/new-images/cat-wall-clocks.jpg',
         parentCategory: parentMap['wall-decor'],
-        order: 2,
+        order: 1,
         isActive: true
       },
       {
@@ -171,7 +162,7 @@ const seedCategories = async () => {
         description: 'Gallery-wrapped prints and museum-grade acrylic framed wall art',
         image: '/new-images/cat-framed-wall-art.jpg',
         parentCategory: parentMap['wall-decor'],
-        order: 3,
+        order: 2,
         isActive: true
       },
 

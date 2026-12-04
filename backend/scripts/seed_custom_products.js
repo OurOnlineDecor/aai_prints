@@ -30,7 +30,7 @@ const DUMMY_CUSTOM_PRODUCTS = [
     slug: 'personalized-silhouette-wooden-wall-clock',
     images: [
       '/new-images/cat-wall-clocks.jpg',
-      '/new-images/cat-metal-wall-art.jpg',
+      '/new-images/cat-framed-wall-art.jpg',
     ],
     category: 'Custom Clocks',
     price: 1299,

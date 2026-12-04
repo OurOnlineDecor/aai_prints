@@ -491,7 +491,7 @@ export default function Navbar({
                     <div className="search-no-results">
                       <p className="search-no-results-title">No products found</p>
                       <p className="search-no-results-desc">
-                        No products matched "<strong>{searchQuery}</strong>". Try searching for <em>Ganesha</em>, <em>Ram Mandir</em>, <em>Frame</em>, <em>Clock</em>, or <em>Metal Art</em>.
+                        No products matched "<strong>{searchQuery}</strong>". Try searching for <em>Ganesha</em>, <em>Ram Mandir</em>, <em>Frame</em>, <em>Clock</em>, or <em>Wall Decor</em>.
                       </p>
                     </div>
                   )}

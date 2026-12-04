@@ -292,7 +292,8 @@ export default function ShopPage({
         // Wall Decor collection umbrella
         if (target === 'wall decor' || target === 'wall décor' || target === 'wall') {
           return (
-            cat === 'metal wall art' ||
+            cat === 'framed art' ||
+            cat === 'framed wall art' ||
             cat === 'wall clocks' ||
             cat === 'wall hangings' ||
             cat === 'backlit led frames'

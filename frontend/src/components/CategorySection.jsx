@@ -42,14 +42,6 @@ const categories = [
     href: '/shop?category=Framed%20Wall%20Art',
     tag: '',
   },
-  {
-    id: 'cat-6',
-    title: 'Metal Wall Art',
-    count: '50+ Modern Craft',
-    image: '/new-images/cat-metal-wall-art.jpg',
-    href: '/shop?category=Metal%20Wall%20Art',
-    tag: 'Premium',
-  },
 ];
 
 export default function CategorySection() {
