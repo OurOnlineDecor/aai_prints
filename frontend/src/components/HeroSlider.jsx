@@ -1,55 +1,71 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X, Maximize2 } from 'lucide-react';
+import initialGallerySlides from 'virtual:gallery-images';
 import './HeroSlider.css';
 
 /* 
   Gallery Visual Showcase (formerly HeroSlider)
+  - Dynamically loads all photos from frontend/public/gallery/
+  - Fetches /gallery/manifest.json + zero-flash initial list from virtual:gallery-images
   - 2:1 Aspect Ratio Window (same as hero-video-player)
-  - Text-block completely removed for pure, unobstructed visual immersion
-  - Smooth Ken Burns micro-zoom & 0.8s cross-fade transitions preserved
-  - Click-to-Fullscreen: slides are NOT links; clicking opens in fullscreen lightbox
+  - Smooth Ken Burns micro-zoom & 0.8s cross-fade transitions
+  - Click-to-Fullscreen lightbox viewer
 */
-const slides = [
-  {
-    id: 1,
-    image: '/new-images/hero-devotional.jpg',
-    category: 'Wall Hangings',
-    title: 'Devotional Collection',
-    ctaHref: '/shop?category=Wall%20Hangings',
-  },
-  {
-    id: 2,
-    image: '/new-images/hero-car-decor.jpg',
-    category: 'Dashboard Idols',
-    title: 'Car Decor Collection',
-    ctaHref: '/shop?category=Dashboard%20Idols',
-  },
-  {
-    id: 3,
-    image: '/new-images/hero-wall-decor.jpg',
-    category: 'Metal Wall Art',
-    title: 'Wall Decor Collection',
-    ctaHref: '/shop?category=Metal%20Wall%20Art',
-  },
-];
-
-export default function HeroSlider({ onSelectCategory }) {
+export default function HeroSlider() {
+  const [slides, setSlides] = useState(() =>
+    Array.isArray(initialGallerySlides) ? initialGallerySlides : []
+  );
   const [active, setActive] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [fullscreenIndex, setFullscreenIndex] = useState(0);
 
-  /* Auto-advance every 5.5 seconds (only when fullscreen is closed) */
+  // Dynamically fetch live manifest of all images in /public/gallery
   useEffect(() => {
-    if (isFullscreen) return;
+    let isMounted = true;
+
+    async function loadGalleryImages() {
+      try {
+        const res = await fetch('/gallery/manifest.json', { cache: 'no-cache' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (isMounted && Array.isArray(data?.slides)) {
+          setSlides(data.slides);
+        }
+      } catch (err) {
+        console.warn('[Gallery] Using bundled gallery slides fallback:', err.message);
+      }
+    }
+
+    loadGalleryImages();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Keep active and fullscreen indices within valid bounds when slide count changes
+  const safeActive = slides.length > 0 ? active % slides.length : 0;
+  const safeFullscreenIndex = slides.length > 0 ? fullscreenIndex % slides.length : 0;
+
+  /* Auto-advance every 5.5 seconds (only when fullscreen is closed and >1 slide exists) */
+  useEffect(() => {
+    if (isFullscreen || slides.length <= 1) return;
     const t = setTimeout(() => setActive((a) => (a + 1) % slides.length), 5500);
     return () => clearTimeout(t);
-  }, [active, isFullscreen]);
+  }, [safeActive, isFullscreen, slides.length]);
 
-  const prev = () => setActive((a) => (a - 1 + slides.length) % slides.length);
-  const next = () => setActive((a) => (a + 1) % slides.length);
+  const prev = () => {
+    if (slides.length <= 1) return;
+    setActive((a) => (a - 1 + slides.length) % slides.length);
+  };
 
-  const openFullscreen = (index = active) => {
+  const next = () => {
+    if (slides.length <= 1) return;
+    setActive((a) => (a + 1) % slides.length);
+  };
+
+  const openFullscreen = (index = safeActive) => {
+    if (slides.length === 0) return;
     setFullscreenIndex(index);
     setIsFullscreen(true);
   };
@@ -58,15 +74,23 @@ export default function HeroSlider({ onSelectCategory }) {
     setIsFullscreen(false);
   };
 
-  const prevFullscreen = useCallback((e) => {
-    if (e) e.stopPropagation();
-    setFullscreenIndex((curr) => (curr - 1 + slides.length) % slides.length);
-  }, []);
+  const prevFullscreen = useCallback(
+    (e) => {
+      if (e) e.stopPropagation();
+      if (slides.length <= 1) return;
+      setFullscreenIndex((curr) => (curr - 1 + slides.length) % slides.length);
+    },
+    [slides.length]
+  );
 
-  const nextFullscreen = useCallback((e) => {
-    if (e) e.stopPropagation();
-    setFullscreenIndex((curr) => (curr + 1) % slides.length);
-  }, []);
+  const nextFullscreen = useCallback(
+    (e) => {
+      if (e) e.stopPropagation();
+      if (slides.length <= 1) return;
+      setFullscreenIndex((curr) => (curr + 1) % slides.length);
+    },
+    [slides.length]
+  );
 
   // Keyboard navigation (Esc to close, Left/Right arrows to flip) & scroll lock
   useEffect(() => {
@@ -91,9 +115,6 @@ export default function HeroSlider({ onSelectCategory }) {
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [isFullscreen, prevFullscreen, nextFullscreen]);
-
-  const s = slides[active];
-  const fsSlide = slides[fullscreenIndex];
 
   // Touch swipe gesture handlers for main slider on mobile
   const [touchStartX, setTouchStartX] = useState(null);
@@ -159,6 +180,14 @@ export default function HeroSlider({ onSelectCategory }) {
     setFsTouchStartY(null);
   };
 
+  // Hide gallery section gracefully if no images exist in public/gallery
+  if (slides.length === 0) {
+    return null;
+  }
+
+  const s = slides[safeActive];
+  const fsSlide = slides[safeFullscreenIndex];
+
   return (
     <section className="gallery-section" id="gallery" aria-label="Curated Visual Gallery">
       <div className="gallery-container">
@@ -178,7 +207,7 @@ export default function HeroSlider({ onSelectCategory }) {
             className="hero-slider"
             onClick={() => {
               if (isSwiping) return;
-              openFullscreen(active);
+              openFullscreen(safeActive);
             }}
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
@@ -189,7 +218,7 @@ export default function HeroSlider({ onSelectCategory }) {
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                openFullscreen(active);
+                openFullscreen(safeActive);
               }
             }}
             aria-label={`View ${s.title} in fullscreen`}
@@ -197,10 +226,10 @@ export default function HeroSlider({ onSelectCategory }) {
             {/* Background slide images with Ken Burns zoom & smooth cross-fade */}
             {slides.map((slide, idx) => (
               <div
-                key={slide.id}
-                className={`hero-bg ${idx === active ? 'hero-bg--active' : ''}`}
-                style={{ backgroundImage: `url(${slide.image})` }}
-                aria-hidden={idx !== active}
+                key={slide.filename || slide.id}
+                className={`hero-bg ${idx === safeActive ? 'hero-bg--active' : ''}`}
+                style={{ backgroundImage: `url("${slide.image}")` }}
+                aria-hidden={idx !== safeActive}
               />
             ))}
 
@@ -214,56 +243,63 @@ export default function HeroSlider({ onSelectCategory }) {
             </div>
 
             {/* Prev / Next arrows with Lucide icons */}
-            <button
-              type="button"
-              className="hero-arrow hero-prev"
-              onClick={(e) => {
-                e.stopPropagation();
-                prev();
-              }}
-              aria-label="Previous slide"
-            >
-              <ChevronLeft size={22} strokeWidth={2.2} />
-            </button>
-            <button
-              type="button"
-              className="hero-arrow hero-next"
-              onClick={(e) => {
-                e.stopPropagation();
-                next();
-              }}
-              aria-label="Next slide"
-            >
-              <ChevronRight size={22} strokeWidth={2.2} />
-            </button>
-
-            {/* Modern elongated pill dot indicators */}
-            <div
-              className="hero-dots"
-              role="tablist"
-              aria-label="Slide indicators"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {slides.map((_, i) => (
+            {slides.length > 1 && (
+              <>
                 <button
-                  key={i}
-                  className={`hero-dot ${i === active ? 'active' : ''}`}
+                  type="button"
+                  className="hero-arrow hero-prev"
                   onClick={(e) => {
                     e.stopPropagation();
-                    setActive(i);
+                    prev();
                   }}
-                  aria-label={`Go to slide ${i + 1}`}
-                  aria-selected={i === active}
-                  role="tab"
-                />
-              ))}
-            </div>
+                  aria-label="Previous slide"
+                >
+                  <ChevronLeft size={22} strokeWidth={2.2} />
+                </button>
+                <button
+                  type="button"
+                  className="hero-arrow hero-next"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    next();
+                  }}
+                  aria-label="Next slide"
+                >
+                  <ChevronRight size={22} strokeWidth={2.2} />
+                </button>
+              </>
+            )}
+
+            {/* Modern elongated pill dot indicators */}
+            {slides.length > 1 && (
+              <div
+                className="hero-dots"
+                role="tablist"
+                aria-label="Slide indicators"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {slides.map((_, i) => (
+                  <button
+                    key={i}
+                    className={`hero-dot ${i === safeActive ? 'active' : ''}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setActive(i);
+                    }}
+                    aria-label={`Go to slide ${i + 1}`}
+                    aria-selected={i === safeActive}
+                    role="tab"
+                  />
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>
 
       {/* ── IMMERSIVE FULLSCREEN LIGHTBOX MODAL (Portaled to document.body) ── */}
       {isFullscreen &&
+        fsSlide &&
         createPortal(
           <div
             className="gallery-lightbox-backdrop"
@@ -286,14 +322,16 @@ export default function HeroSlider({ onSelectCategory }) {
             </button>
 
             {/* Prev Arrow inside Lightbox */}
-            <button
-              type="button"
-              className="gallery-lightbox-nav prev"
-              onClick={prevFullscreen}
-              aria-label="Previous image"
-            >
-              <ChevronLeft size={30} />
-            </button>
+            {slides.length > 1 && (
+              <button
+                type="button"
+                className="gallery-lightbox-nav prev"
+                onClick={prevFullscreen}
+                aria-label="Previous image"
+              >
+                <ChevronLeft size={30} />
+              </button>
+            )}
 
             {/* Image Stage with Mobile Swipe Support */}
             <div
@@ -310,20 +348,22 @@ export default function HeroSlider({ onSelectCategory }) {
               <div className="gallery-lightbox-footer">
                 <span className="gallery-lightbox-title">{fsSlide.title}</span>
                 <span className="gallery-lightbox-counter">
-                  {fullscreenIndex + 1} / {slides.length}
+                  {safeFullscreenIndex + 1} / {slides.length}
                 </span>
               </div>
             </div>
 
             {/* Next Arrow inside Lightbox */}
-            <button
-              type="button"
-              className="gallery-lightbox-nav next"
-              onClick={nextFullscreen}
-              aria-label="Next image"
-            >
-              <ChevronRight size={30} />
-            </button>
+            {slides.length > 1 && (
+              <button
+                type="button"
+                className="gallery-lightbox-nav next"
+                onClick={nextFullscreen}
+                aria-label="Next image"
+              >
+                <ChevronRight size={30} />
+              </button>
+            )}
           </div>,
           document.body
         )}

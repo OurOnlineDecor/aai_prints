@@ -33,16 +33,14 @@
   margin: 0 auto;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 24px 60px;
-  gap: 24px;
+  justify-content: center;
+  padding: 20px 32px;
+  gap: 22px;
   position: relative;
   z-index: 1;
 }
 
-.promo-left,
 .promo-right {
-  flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -58,6 +56,7 @@
   text-align: center;
   letter-spacing: 0.3px;
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+  margin: 0;
 }
 
 .promo-highlight {
@@ -70,14 +69,14 @@
   letter-spacing: 1px;
 }
 
-/* Centre gift & promo badge */
+/* Gift & promo badge */
 .promo-center-badge {
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 76px;
-  height: 76px;
+  width: 64px;
+  height: 64px;
   background: radial-gradient(circle, rgba(210, 185, 140, 0.25) 0%, rgba(42, 36, 32, 0.95) 100%);
   border-radius: 50%;
   border: 1.5px solid var(--gold, #D2B98C);
@@ -92,23 +91,22 @@
 
 @media (max-width: 768px) {
   .promo-banner-inner {
-    padding: 24px 20px;
+    padding: 18px 20px;
     flex-direction: column;
     align-items: center;
-    gap: 16px;
+    gap: 12px;
   }
   .promo-center-badge {
-    order: -1;
-    width: 60px;
-    height: 60px;
+    width: 54px;
+    height: 54px;
   }
   .promo-text {
-    font-size: 17px;
+    font-size: 19px;
   }
 }
 
 @media (max-width: 440px) {
   .promo-text {
-    font-size: 15px;
+    font-size: 16px;
   }
 }
