@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import InstagramIcon from '../components/InstagramIcon';
 import { reelService } from '../services/reelService';
+import SeoHead from '../components/SeoHead';
 import './AdminReelsPage.css';
 
 export default function AdminReelsPage({ onNavigateHome }) {
@@ -153,6 +154,7 @@ export default function AdminReelsPage({ onNavigateHome }) {
 
   return (
     <div className="admin-reels-page">
+      <SeoHead title="Reels Studio Admin | Aai Prints" noindex />
       {/* ── Top Header Bar ── */}
       <div className="admin-reels-header">
         <div className="admin-reels-header-left">

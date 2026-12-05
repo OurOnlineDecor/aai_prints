@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Heart, Trash2, X, ShoppingBag, Check, AlertCircle } from 'lucide-react';
 import { useWishlist } from '../context/WishlistContext';
+import SeoHead from '../components/SeoHead';
 import './WishlistPage.css';
 
 // Helper to safely parse numeric price
@@ -72,6 +73,7 @@ export default function WishlistPage({
 
   return (
     <div className="wishlist-page">
+      <SeoHead title="My Wishlist | Aai Prints" noindex />
       {/* ── 1. Breadcrumbs ── */}
       <nav className="wishlist-breadcrumb" aria-label="Breadcrumb">
         <div className="wishlist-container">

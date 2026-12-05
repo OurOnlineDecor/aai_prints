@@ -51,6 +51,7 @@ import {
   updateOrderStatusAdmin,
 } from '../services/orderService';
 import AdminEditProductModal from '../components/AdminEditProductModal';
+import SeoHead from '../components/SeoHead';
 import './AdminAddProductPage.css';
 
 const PRESET_BADGES = ['Bestseller', 'New Launch', 'Devotional', 'Sale', 'Trending'];
@@ -995,6 +996,7 @@ export default function AdminAddProductPage({
 
   return (
     <div className="admin-product-page">
+      <SeoHead title="Retail & Custom Products Admin | Aai Prints" noindex />
       {/* ── Top Header ── */}
       <header className="admin-product-header">
         <div className="admin-product-header-wrap">

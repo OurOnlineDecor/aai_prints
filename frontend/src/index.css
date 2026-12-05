@@ -503,6 +503,19 @@ button, .btn-gold, .btn-view-more, .btn-outline-teal {
   }
 }
 
+/* ── Screen-Reader Only Utility (Accessible H1 & Landmarks) ── */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 /* ── Sticky Navbar Responsive Height Variables ── */
 @media (max-width: 900px) {
   :root {

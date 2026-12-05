@@ -29,6 +29,7 @@ import {
   deleteB2BProduct,
   B2B_CATEGORIES,
 } from '../services/b2bService';
+import SeoHead from '../components/SeoHead';
 import './AdminB2BPage.css';
 
 export default function AdminB2BPage({ onNavigateHome, onNavigateB2BPortal }) {
@@ -484,6 +485,7 @@ export default function AdminB2BPage({ onNavigateHome, onNavigateB2BPortal }) {
 
   return (
     <div className="admin-b2b-page">
+      <SeoHead title="Wholesale Admin Studio | Aai Prints" noindex />
       {/* ── Top Header ── */}
       <header className="admin-b2b-header">
         <div className="admin-b2b-header-wrap">

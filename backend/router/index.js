@@ -13,6 +13,7 @@ const mediaRouter = require('./media.router');
 const b2bRouter = require('./b2b.router');
 const reelRouter = require('./reel.router');
 const customProductRouter = require('./customProduct.router');
+const seoRouter = require('./seo.router');
 
 router.use('/auth', authRouter);
 router.use('/categories', categoryRouter);
@@ -26,6 +27,7 @@ router.use('/media', mediaRouter);
 router.use('/b2b', b2bRouter);
 router.use('/reels', reelRouter);
 router.use('/custom-products', customProductRouter);
+router.use('/seo', seoRouter);
 
 // Health check endpoint
 router.get('/health', (req, res) => {

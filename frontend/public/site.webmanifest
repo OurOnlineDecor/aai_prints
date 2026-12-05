@@ -1,0 +1,21 @@
+{
+  "name": "Aai Prints – OurOnlineDecor",
+  "short_name": "Aai Prints",
+  "description": "Handcrafted devotional art, illuminated backlit LED frames, car dashboard idols, wall decor, and personalized gifts.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFFCF5",
+  "theme_color": "#39332E",
+  "icons": [
+    {
+      "src": "/favicon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

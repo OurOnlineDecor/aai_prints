@@ -25,6 +25,8 @@ import {
   getProductBySlugOrId,
   getRelatedProducts
 } from '../services/productService';
+import SeoHead from '../components/SeoHead';
+import { buildBreadcrumbSchema, buildProductSchema } from '../utils/seo';
 import './ProductDetailPage.css';
 
 // Helper to safely parse numeric price
@@ -296,6 +298,7 @@ export default function ProductDetailPage({
   if (!product) {
     return (
       <div className="pdp-not-found" style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '60px 20px', background: 'var(--bg-primary, #FFFCF5)' }}>
+        <SeoHead title="Product Not Found | Aai Prints" noindex />
         <div className="pdp-container" style={{ textAlign: 'center' }}>
           <h2 style={{ fontFamily: 'Cormorant, serif', fontStyle: 'italic', fontSize: '32px', color: 'var(--espresso, #39332E)', marginBottom: '8px' }}>Product Not Found</h2>
           <p style={{ color: 'var(--text-muted)', marginBottom: '20px' }}>We couldn't find the product you're looking for.</p>
@@ -362,9 +365,38 @@ export default function ProductDetailPage({
 
   const hasGalleryImages = galleryImages.length > 0;
   const currentImageSrc = hasGalleryImages ? galleryImages[activeImageIndex] : null;
+  const canonicalProductPath = `/product/${product.slug || slug || product.id}`;
+  const productSeoTitle = `${product.name}${selectedVariant?.label ? ` (${selectedVariant.label})` : ''} – Buy Online | Aai Prints`;
+  const productBreadcrumbs = [
+    { name: 'Home', path: '/' },
+    ...(product.category
+      ? [{ name: product.category, path: `/shop?category=${encodeURIComponent(product.category)}` }]
+      : [{ name: 'Shop', path: '/shop' }]),
+    { name: product.name, path: canonicalProductPath },
+  ];
 
   return (
     <div className="pdp-page">
+      <SeoHead
+        title={productSeoTitle}
+        description={
+          product.description ||
+          `Buy ${product.name} handcrafted by Aai Prints (OurOnlineDecor). Premium finish, safe packaging & pan-India delivery.`
+        }
+        canonicalPath={canonicalProductPath}
+        image={galleryImages[0] || product.image}
+        imageAlt={product.name}
+        type="product"
+        price={activePriceNum}
+        structuredData={[
+          buildProductSchema(product, {
+            activePrice: activePriceNum,
+            activeInStock: !isVariantOutOfStock,
+            canonicalPath: canonicalProductPath,
+          }),
+          buildBreadcrumbSchema(productBreadcrumbs),
+        ]}
+      />
       {/* ── 1. Breadcrumbs ── */}
       <nav className="pdp-breadcrumb" aria-label="Breadcrumb">
         <div className="pdp-container">

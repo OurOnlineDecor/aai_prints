@@ -25,6 +25,7 @@ import {
 import { useWishlist } from '../context/WishlistContext';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
+import SeoHead from '../components/SeoHead';
 import './CheckoutPage.css';
 
 // Helper to dynamically load the Razorpay checkout.js script
@@ -586,6 +587,7 @@ export default function CheckoutPage({
   if (confirmedOrder) {
     return (
       <div className="checkout-page checkout-page--success">
+        <SeoHead title="Order Confirmed | Aai Prints" noindex />
         <div className="checkout-container">
           <motion.div
             className="checkout-success-card"
@@ -770,6 +772,7 @@ export default function CheckoutPage({
   if (cart.length === 0) {
     return (
       <div className="checkout-page">
+        <SeoHead title="Secure Checkout | Aai Prints" noindex />
         <nav className="checkout-breadcrumb" aria-label="Breadcrumb">
           <div className="checkout-container">
             <button type="button" className="breadcrumb-link" onClick={handleHome}>
@@ -812,6 +815,7 @@ export default function CheckoutPage({
   // ════════════════════════════════════════════════════════════════
   return (
     <div className="checkout-page">
+      <SeoHead title="Express Secure Checkout | Aai Prints" noindex />
       {/* ── Breadcrumb ── */}
       <nav className="checkout-breadcrumb" aria-label="Breadcrumb">
         <div className="checkout-container">

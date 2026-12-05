@@ -13,6 +13,8 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import { buildWhatsAppOrderUrl, fetchCustomProductBySlug } from '../services/customProductService';
+import SeoHead from '../components/SeoHead';
+import { buildBreadcrumbSchema, buildProductSchema } from '../utils/seo';
 import './CustomProductDetailPage.css';
 
 export default function CustomProductDetailPage({
@@ -123,6 +125,7 @@ export default function CustomProductDetailPage({
   if (!product) {
     return (
       <div className="custom-pdp-not-found">
+        <SeoHead title="Customizable Product Not Found | Aai Prints" noindex />
         <h2>Customizable Product Not Found</h2>
         <p>The product you are looking for is currently unavailable.</p>
         <button type="button" className="custom-back-btn" onClick={handleBackToShop}>
@@ -151,9 +154,40 @@ export default function CustomProductDetailPage({
   };
 
   const whatsAppUrl = buildWhatsAppOrderUrl(product, customerNotes);
+  const canonicalCustomPath = `/custom/${product.slug || slug}`;
+  const customBreadcrumbs = [
+    { name: 'Home', path: '/' },
+    { name: 'Customization', path: '/shop?category=Personalized' },
+    ...(product.category
+      ? [{ name: product.category, path: `/shop?category=${encodeURIComponent(product.category)}` }]
+      : []),
+    { name: product.name, path: canonicalCustomPath },
+  ];
 
   return (
     <div className="custom-pdp-page page-view-fade">
+      <SeoHead
+        title={`${product.name} – Custom ${product.category || 'Gift'} | Aai Prints`}
+        description={
+          product.description ||
+          product.requirements ||
+          `Order personalized ${product.name} from Aai Prints (OurOnlineDecor). Crafted to order with custom details.`
+        }
+        canonicalPath={canonicalCustomPath}
+        image={images[0]}
+        imageAlt={product.name}
+        type="product"
+        price={product.price > 0 ? product.price : undefined}
+        structuredData={[
+          buildProductSchema(product, {
+            activePrice: product.price,
+            activeInStock: true,
+            canonicalPath: canonicalCustomPath,
+            isCustom: true,
+          }),
+          buildBreadcrumbSchema(customBreadcrumbs),
+        ]}
+      />
       {/* ── Breadcrumb Navigation ── */}
       <nav className="custom-pdp-breadcrumb" aria-label="Breadcrumb">
         <div className="custom-pdp-container">

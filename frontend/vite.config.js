@@ -93,6 +93,21 @@ function publicGalleryPlugin() {
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), publicGalleryPlugin()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return;
+          if (id.includes('xlsx')) return 'vendor-xlsx';
+          if (id.includes('framer-motion')) return 'vendor-motion';
+          if (id.includes('lucide-react')) return 'vendor-icons';
+          if (id.includes('react-router') || id.includes('react-dom') || id.includes(`${path.sep}react${path.sep}`)) {
+            return 'vendor-react';
+          }
+        },
+      },
+    },
+  },
   server: {
     host: '0.0.0.0',
     port: 5173,

@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { fetchMyOrders, trackOrderGuest } from '../services/orderService';
+import SeoHead from '../components/SeoHead';
 import './OrdersPage.css';
 
 export default function OrdersPage() {
@@ -153,6 +154,7 @@ export default function OrdersPage() {
 
   return (
     <div className="orders-page-container">
+      <SeoHead title="My Orders & Tracking | Aai Prints" noindex />
       {/* ── Breadcrumb Bar ── */}
       <nav className="orders-breadcrumb" aria-label="Breadcrumb">
         <div className="orders-breadcrumb-inner">

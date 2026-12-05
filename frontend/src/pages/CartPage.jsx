@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ShoppingBag, Trash2, Plus, Minus, Lock, ShieldCheck, CreditCard } from 'lucide-react';
 import { useWishlist } from '../context/WishlistContext';
+import SeoHead from '../components/SeoHead';
 import './CartPage.css';
 
 // Helper to safely parse numeric price from string formatted prices (e.g., '1,199' -> 1199)
@@ -94,6 +95,7 @@ export default function CartPage({
 
   return (
     <div className="cart-page">
+      <SeoHead title="Shopping Cart | Aai Prints" noindex />
       {/* ── 1. Breadcrumbs ── */}
       <nav className="cart-breadcrumb" aria-label="Breadcrumb">
         <div className="cart-container">

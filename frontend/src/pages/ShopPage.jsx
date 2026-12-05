@@ -8,6 +8,8 @@ import { useAuth } from '../context/AuthContext';
 import { fetchCatalogProducts, getAllProducts } from '../services/productService';
 import { fetchCustomProducts } from '../services/customProductService';
 import { CUSTOMIZABLE_CATEGORIES } from '../data/navigationConfig';
+import SeoHead from '../components/SeoHead';
+import { buildBreadcrumbSchema, buildCollectionSchema } from '../utils/seo';
 import './ShopPage.css';
 
 function StarRating({ rating, count }) {
@@ -46,12 +48,13 @@ export default function ShopPage({
   const { user } = useAuth();
 
   const urlCategory = searchParams.get('category');
+  const urlSearch = searchParams.get('search') || '';
   const initialCategory = urlCategory || propCategory || 'All';
 
   // Filter & Sort States
   const [activeCategory, setActiveCategory] = useState(initialCategory);
   const [activeSubcategory, setActiveSubcategory] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(urlSearch);
   const [sortBy, setSortBy] = useState('featured');
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
@@ -67,7 +70,7 @@ export default function ShopPage({
     propProducts.length === 0 && getAllProducts().length === 0
   );
 
-  // Sync category when URL search parameter changes
+  // Sync category & search when URL search parameters change
   useEffect(() => {
     if (urlCategory) {
       setActiveCategory(urlCategory);
@@ -75,7 +78,10 @@ export default function ShopPage({
     } else if (propCategory) {
       setActiveCategory(propCategory);
     }
-  }, [urlCategory, propCategory]);
+    if (urlSearch) {
+      setSearchQuery(urlSearch);
+    }
+  }, [urlCategory, urlSearch, propCategory]);
 
   // Fetch products on demand if not provided via props
   useEffect(() => {
@@ -484,15 +490,54 @@ export default function ShopPage({
     setMobileFilterOpen(false);
   };
 
-  // Compute active category title for header and breadcrumb
+  // Compute active category title for header, breadcrumb, and SEO
   const displayTitle = activeSubcategory
     ? activeSubcategory
     : activeCategory === 'All'
       ? 'Shop All Products'
       : activeCategory;
 
+  const shopCanonicalPath =
+    activeCategory && activeCategory !== 'All'
+      ? `/shop?category=${encodeURIComponent(activeCategory)}`
+      : '/shop';
+
+  const shopSeoTitle =
+    activeCategory && activeCategory !== 'All'
+      ? `${displayTitle} – Buy Online | Aai Prints`
+      : 'Shop All Devotional Art, Car Decor & Wall Frames | Aai Prints';
+
+  const shopSeoDescription =
+    activeCategory && activeCategory !== 'All'
+      ? `Explore handcrafted ${displayTitle} by Aai Prints (OurOnlineDecor). Authentic finishes, secure packaging, and fast pan-India delivery.`
+      : 'Browse our complete catalog of handcrafted devotional idols, backlit LED frames, car dashboard decor, wall clocks, and personalized gifts.';
+
+  const shopBreadcrumbs = [
+    { name: 'Home', path: '/' },
+    { name: 'Shop', path: '/shop' },
+    ...(activeCategory && activeCategory !== 'All'
+      ? [{ name: activeCategory, path: `/shop?category=${encodeURIComponent(activeCategory)}` }]
+      : []),
+  ];
+
   return (
     <div className="shop-page">
+      <SeoHead
+        title={shopSeoTitle}
+        description={shopSeoDescription}
+        canonicalPath={shopCanonicalPath}
+        image={filteredProducts[0]?.image || '/new-images/hero-devotional.jpg'}
+        noindex={Boolean(searchQuery.trim())}
+        structuredData={[
+          buildCollectionSchema({
+            name: displayTitle,
+            description: shopSeoDescription,
+            path: shopCanonicalPath,
+            products: filteredProducts,
+          }),
+          buildBreadcrumbSchema(shopBreadcrumbs),
+        ]}
+      />
       {/* ── 1. Breadcrumb Navigation ── */}
       <nav className="shop-breadcrumb" aria-label="Breadcrumb">
         <div className="shop-container">

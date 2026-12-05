@@ -20,6 +20,8 @@ import {
 import { fetchB2BProducts, B2B_CATEGORIES } from '../services/b2bService';
 import { useWishlist } from '../context/WishlistContext';
 import { useAuth } from '../context/AuthContext';
+import SeoHead from '../components/SeoHead';
+import { buildBreadcrumbSchema, buildCollectionSchema } from '../utils/seo';
 import './B2BPortalPage.css';
 
 /**
@@ -421,6 +423,24 @@ export default function B2BPortalPage({
 
   return (
     <div className="wholesale-store-page">
+      <SeoHead
+        title="Wholesale & Bulk Store – Corporate Gifting, Corrugated Box & Fresh Wrap | Aai Prints"
+        description="Factory-direct wholesale & bulk pricing on devotional decor, corporate gifting, corrugated boxes, and fresh wrap packaging with tiered MOQ rates across India."
+        canonicalPath="/b2b"
+        image={products[0]?.images?.[0] || products[0]?.image || '/new-images/cat-gift-combos.jpg'}
+        structuredData={[
+          buildCollectionSchema({
+            name: 'Wholesale & Bulk Store | Aai Prints',
+            description: 'Factory-direct wholesale catalog with MOQ tiered volume rates.',
+            path: '/b2b',
+            products: filteredProducts.map((p) => ({ ...p, isWholesale: true })),
+          }),
+          buildBreadcrumbSchema([
+            { name: 'Home', path: '/' },
+            { name: 'Wholesale / Bulk Store', path: '/b2b' },
+          ]),
+        ]}
+      />
       {/* ── Wholesale Store Header Banner ── */}
       <header className="wholesale-hero">
         <div className="wholesale-hero-wrap">

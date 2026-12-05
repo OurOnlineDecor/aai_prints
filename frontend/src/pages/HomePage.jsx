@@ -10,6 +10,8 @@ import Testimonials from '../components/Testimonials';
 import BrandsTrustSection from '../components/BrandsTrustSection';
 import PromoBanner from '../components/PromoBanner';
 import { fetchTrendingProducts, getAllProducts } from '../services/productService';
+import SeoHead from '../components/SeoHead';
+import { buildOrganizationSchema, buildWebsiteSchema } from '../utils/seo';
 
 /**
  * Clean, lightweight HomePage component.
@@ -53,6 +55,17 @@ export default function HomePage() {
 
   return (
     <main>
+      <SeoHead
+        title="Aai Prints – Devotional Art, Car Decor & Backlit LED Frames"
+        description="Shop handcrafted devotional wall hangings, backlit LED frames, car dashboard idols, framed wall art & personalized gifts at Aai Prints (OurOnlineDecor) with pan-India delivery."
+        canonicalPath="/"
+        image="/new-images/hero-devotional.jpg"
+        structuredData={[buildOrganizationSchema(), buildWebsiteSchema()]}
+      />
+      <h1 className="sr-only">
+        Aai Prints – Handcrafted Devotional Wall Hangings, Backlit LED Frames, Car Decor Idols &amp; Personalized Gifts
+      </h1>
+
       {/* 1. Horizontal Category Circles Marquee */}
       <CategoryScrollbar onSelectCategory={handleSelectCategory} />
 

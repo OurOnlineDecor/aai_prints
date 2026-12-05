@@ -1,0 +1,17 @@
+User-agent: *
+Allow: /
+Allow: /shop
+Allow: /product/
+Allow: /custom/
+Allow: /b2b
+
+Disallow: /admin/
+Disallow: /cart
+Disallow: /checkout
+Disallow: /orders
+Disallow: /my-orders
+Disallow: /wishlist
+Disallow: /api/
+
+# Replace with your live domain or rewrite /sitemap.xml on Vercel to your backend /sitemap.xml
+Sitemap: https://aaiprints.com/sitemap.xml
