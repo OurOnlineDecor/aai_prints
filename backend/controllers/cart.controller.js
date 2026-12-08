@@ -1,35 +1,36 @@
 const Cart = require('../models/cart.model');
 const Product = require('../models/product.model');
+const B2BProduct = require('../models/b2bProduct.model');
 const ApiError = require('../utils/apiError.util');
 const ApiResponse = require('../utils/apiResponse.util');
+const { resolveLineItemDetails, calculateOrderShipping } = require('../utils/shipping.util');
 
-// Helper to compute cart totals with live prices & variant resolution
+const PRODUCT_POPULATE_SELECT =
+  'name slug basePrice price originalPrice images stock variants packOptions tierPricing moq isActive isDeleted';
+
+// Helper to compute cart totals with live prices, variants, B2B pack options & delivery charges
 const formatCartResponse = (cart) => {
-  let subtotal = 0;
+  const rawItems = cart?.items || [];
   let totalItemsCount = 0;
 
-  const formattedItems = cart.items
+  const formattedItems = rawItems
     .filter((item) => item.product && !item.product.isDeleted && item.product.isActive)
     .map((item) => {
       const product = item.product;
-      let selectedVariant = null;
-      let unitPrice = product.basePrice != null ? product.basePrice : (product.price || 0);
-      let originalPrice = product.originalPrice || null;
-      let variantName = null;
-      let availableStock = product.stock;
+      const resolved = resolveLineItemDetails(product, {
+        variantId: item.variantId,
+        itemModel: item.itemModel,
+      });
 
-      if (item.variantId && product.variants && product.variants.length > 0) {
-        selectedVariant = product.variants.id(item.variantId);
-        if (selectedVariant) {
-          unitPrice = selectedVariant.price;
-          originalPrice = selectedVariant.originalPrice || null;
-          variantName = selectedVariant.name;
-          availableStock = selectedVariant.stock;
-        }
-      }
+      const unitPrice = resolved.error ? (product.basePrice ?? product.price ?? 0) : resolved.unitPrice;
+      const originalPrice = resolved.error ? (product.originalPrice || null) : resolved.originalPrice;
+      const variantName = resolved.error ? null : resolved.variantName;
+      const availableStock = resolved.error ? (product.stock ?? 0) : resolved.availableStock;
+      const isWholesale = Boolean(resolved.isWholesale);
+      const packQuantity = resolved.packQuantity || null;
+      const deliveryCharge = resolved.deliveryCharge || 0;
 
       const itemTotal = unitPrice * item.quantity;
-      subtotal += itemTotal;
       totalItemsCount += item.quantity;
 
       return {
@@ -40,8 +41,12 @@ const formatCartResponse = (cart) => {
           slug: product.slug,
           image: (product.images && product.images[0]) || null
         },
-        variantId: item.variantId,
+        itemModel: resolved.itemModel || item.itemModel || 'Product',
+        isWholesale,
+        variantId: resolved.variantId || item.variantId,
         variantName,
+        packQuantity,
+        deliveryCharge,
         quantity: item.quantity,
         unitPrice,
         originalPrice,
@@ -51,22 +56,14 @@ const formatCartResponse = (cart) => {
       };
     });
 
-  // Free shipping policy (Free on orders above ₹499, otherwise ₹49 standard)
-  const FREE_SHIPPING_THRESHOLD = 499;
-  const STANDARD_SHIPPING_FEE = 49;
-  const shippingFee = subtotal >= FREE_SHIPPING_THRESHOLD || subtotal === 0 ? 0 : STANDARD_SHIPPING_FEE;
-  const amountToFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
-  const total = subtotal + shippingFee;
+  const shippingSummary = calculateOrderShipping(formattedItems);
+  const total = shippingSummary.subtotal + shippingSummary.shippingFee;
 
   return {
-    _id: cart._id,
+    _id: cart?._id || null,
     items: formattedItems,
     summary: {
-      subtotal,
-      shippingFee,
-      freeShippingThreshold: FREE_SHIPPING_THRESHOLD,
-      isFreeShippingEligible: subtotal >= FREE_SHIPPING_THRESHOLD,
-      amountToFreeShipping,
+      ...shippingSummary,
       total,
       totalItemsCount
     }
@@ -80,7 +77,7 @@ const getCart = async (req, res, next) => {
   try {
     let cart = await Cart.findOne({ user: req.user._id }).populate({
       path: 'items.product',
-      select: 'name slug basePrice originalPrice images stock variants isActive isDeleted'
+      select: PRODUCT_POPULATE_SELECT
     });
 
     if (!cart) {
@@ -103,7 +100,7 @@ const getCart = async (req, res, next) => {
   }
 };
 
-// @desc    Add item to cart (with variant selection)
+// @desc    Add item to cart (with variant or B2B pack option selection)
 // @route   POST /api/v1/cart/items
 // @access  Private
 const addItemToCart = async (req, res, next) => {
@@ -124,7 +121,6 @@ const addItemToCart = async (req, res, next) => {
     let itemModel = 'Product';
 
     if (!product) {
-      const B2BProduct = require('../models/b2bProduct.model');
       product = await B2BProduct.findOne({ _id: productId, isActive: true, isDeleted: false });
       if (product) {
         itemModel = 'B2BProduct';
@@ -135,20 +131,18 @@ const addItemToCart = async (req, res, next) => {
       return next(new ApiError(404, 'Product not found or currently unavailable'));
     }
 
-    // Verify variant if provided or required
-    if (variantId && product.variants) {
-      const variant = product.variants.id(variantId);
-      if (!variant) {
-        return next(new ApiError(404, 'Selected product option/variant does not exist'));
-      }
-      if (variant.stock < qty) {
-        return next(new ApiError(400, `Only ${variant.stock} units available for this option`));
-      }
-    } else if (product.hasVariants && product.variants && product.variants.length > 0) {
-      // Auto-assign default variant if none specified
-      req.body.variantId = product.defaultVariantId || product.variants[0]._id;
-    } else if (product.stock < qty) {
-      return next(new ApiError(400, `Only ${product.stock} units available for this product`));
+    let requestedVariantId = variantId;
+    if (itemModel === 'Product' && !requestedVariantId && product.hasVariants && product.variants?.length > 0) {
+      requestedVariantId = product.defaultVariantId || product.variants[0]._id;
+    }
+
+    const resolved = resolveLineItemDetails(product, { variantId: requestedVariantId, itemModel });
+    if (resolved.error) {
+      return next(new ApiError(404, resolved.error));
+    }
+
+    if (resolved.availableStock < qty) {
+      return next(new ApiError(400, `Only ${resolved.availableStock} available for this option`));
     }
 
     let cart = await Cart.findOne({ user: req.user._id });
@@ -156,12 +150,11 @@ const addItemToCart = async (req, res, next) => {
       cart = new Cart({ user: req.user._id, items: [] });
     }
 
-    const targetVariantId = req.body.variantId ? req.body.variantId.toString() : null;
+    const targetVariantId = resolved.variantId ? resolved.variantId.toString() : null;
 
-    // Check if matching item already exists in cart
     const existingIndex = cart.items.findIndex(
       (item) =>
-        item.product.toString() === productId &&
+        item.product.toString() === String(productId) &&
         (item.variantId ? item.variantId.toString() : null) === targetVariantId
     );
 
@@ -180,7 +173,7 @@ const addItemToCart = async (req, res, next) => {
 
     await cart.populate({
       path: 'items.product',
-      select: 'name slug basePrice originalPrice images stock variants isActive isDeleted'
+      select: PRODUCT_POPULATE_SELECT
     });
 
     const formatted = formatCartResponse(cart);
@@ -214,7 +207,6 @@ const updateCartItemQuantity = async (req, res, next) => {
     }
 
     if (qty <= 0) {
-      // Remove item if quantity reduced to 0
       cart.items.splice(itemIndex, 1);
     } else {
       cart.items[itemIndex].quantity = qty;
@@ -224,7 +216,7 @@ const updateCartItemQuantity = async (req, res, next) => {
 
     await cart.populate({
       path: 'items.product',
-      select: 'name slug basePrice originalPrice images stock variants isActive isDeleted'
+      select: PRODUCT_POPULATE_SELECT
     });
 
     const formatted = formatCartResponse(cart);
@@ -251,7 +243,7 @@ const removeCartItem = async (req, res, next) => {
 
     await cart.populate({
       path: 'items.product',
-      select: 'name slug basePrice originalPrice images stock variants isActive isDeleted'
+      select: PRODUCT_POPULATE_SELECT
     });
 
     const formatted = formatCartResponse(cart);

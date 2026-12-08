@@ -1,10 +1,12 @@
 const Order = require('../models/order.model');
 const Cart = require('../models/cart.model');
 const Product = require('../models/product.model');
+const B2BProduct = require('../models/b2bProduct.model');
 const Coupon = require('../models/coupon.model');
 const User = require('../models/user.model');
 const ApiError = require('../utils/apiError.util');
 const ApiResponse = require('../utils/apiResponse.util');
+const { resolveLineItemDetails, calculateOrderShipping } = require('../utils/shipping.util');
 const {
   isRazorpayConfigured,
   createRazorpayOrder,
@@ -14,13 +16,38 @@ const {
 const { sendOrderConfirmationEmail, sendOrderStatusUpdateEmail } = require('../utils/brevo.util');
 const { syncOrderToGoogleSheet } = require('../services/googleSheets.service');
 
-// Atomic stock decrement with auto-rollback on insufficient inventory
+const PRODUCT_POPULATE_SELECT =
+  'name slug basePrice price originalPrice images stock variants packOptions tierPricing moq isActive isDeleted';
+
+// Atomic stock decrement with auto-rollback on insufficient inventory (supports Retail variants & B2B pack options)
 const decrementStockAtomically = async (orderItems) => {
   const decrementedItems = [];
   try {
     for (const item of orderItems) {
       let updateResult;
-      if (item.variantId) {
+      const isB2B = Boolean(item.isWholesale || item.itemModel === 'B2BProduct');
+
+      if (isB2B) {
+        if (item.variantId) {
+          updateResult = await B2BProduct.updateOne(
+            {
+              _id: item.product,
+              'packOptions._id': item.variantId,
+              'packOptions.stock': { $gte: item.quantity }
+            },
+            { $inc: { 'packOptions.$.stock': -item.quantity } }
+          );
+        }
+        if (!updateResult || updateResult.modifiedCount === 0) {
+          updateResult = await B2BProduct.updateOne(
+            {
+              _id: item.product,
+              stock: { $gte: item.quantity }
+            },
+            { $inc: { stock: -item.quantity } }
+          );
+        }
+      } else if (item.variantId) {
         updateResult = await Product.updateOne(
           {
             _id: item.product,
@@ -38,7 +65,6 @@ const decrementStockAtomically = async (orderItems) => {
           { $inc: { stock: -item.quantity } }
         );
         if (updateResult.modifiedCount === 0) {
-          const B2BProduct = require('../models/b2bProduct.model');
           updateResult = await B2BProduct.updateOne(
             {
               _id: item.product,
@@ -49,7 +75,7 @@ const decrementStockAtomically = async (orderItems) => {
         }
       }
 
-      if (updateResult.modifiedCount === 0) {
+      if (!updateResult || updateResult.modifiedCount === 0) {
         throw new Error(
           `Insufficient stock for "${item.name}${item.variantName ? ` - ${item.variantName}` : ''}". It may have just sold out.`
         );
@@ -60,7 +86,20 @@ const decrementStockAtomically = async (orderItems) => {
   } catch (err) {
     // Rollback any items that were decremented before the failure
     for (const item of decrementedItems) {
-      if (item.variantId) {
+      const isB2B = Boolean(item.isWholesale || item.itemModel === 'B2BProduct');
+      if (isB2B) {
+        if (item.variantId) {
+          await B2BProduct.updateOne(
+            { _id: item.product, 'packOptions._id': item.variantId },
+            { $inc: { 'packOptions.$.stock': item.quantity } }
+          ).catch(() => null);
+        } else {
+          await B2BProduct.updateOne(
+            { _id: item.product },
+            { $inc: { stock: item.quantity } }
+          ).catch(() => null);
+        }
+      } else if (item.variantId) {
         await Product.updateOne(
           { _id: item.product, 'variants._id': item.variantId },
           { $inc: { 'variants.$.stock': item.quantity } }
@@ -70,7 +109,6 @@ const decrementStockAtomically = async (orderItems) => {
           { _id: item.product },
           { $inc: { stock: item.quantity } }
         ).catch(() => null);
-        const B2BProduct = require('../models/b2bProduct.model');
         await B2BProduct.updateOne(
           { _id: item.product },
           { $inc: { stock: item.quantity } }
@@ -84,7 +122,20 @@ const decrementStockAtomically = async (orderItems) => {
 // Helper to restock items for cancelled or refunded orders
 const restockOrderItems = async (orderItems) => {
   for (const item of orderItems) {
-    if (item.variantId) {
+    const isB2B = Boolean(item.isWholesale || item.itemModel === 'B2BProduct');
+    if (isB2B) {
+      if (item.variantId) {
+        await B2BProduct.updateOne(
+          { _id: item.product, 'packOptions._id': item.variantId },
+          { $inc: { 'packOptions.$.stock': item.quantity } }
+        ).catch(() => null);
+      } else {
+        await B2BProduct.updateOne(
+          { _id: item.product },
+          { $inc: { stock: item.quantity } }
+        ).catch(() => null);
+      }
+    } else if (item.variantId) {
       await Product.updateOne(
         { _id: item.product, 'variants._id': item.variantId },
         { $inc: { 'variants.$.stock': item.quantity } }
@@ -94,7 +145,6 @@ const restockOrderItems = async (orderItems) => {
         { _id: item.product },
         { $inc: { stock: item.quantity } }
       ).catch(() => null);
-      const B2BProduct = require('../models/b2bProduct.model');
       await B2BProduct.updateOne(
         { _id: item.product },
         { $inc: { stock: item.quantity } }
@@ -112,7 +162,7 @@ const getCheckoutPreview = async (req, res, next) => {
 
     const cart = await Cart.findOne({ user: req.user._id }).populate({
       path: 'items.product',
-      select: 'name slug basePrice originalPrice images stock variants isActive isDeleted'
+      select: PRODUCT_POPULATE_SELECT
     });
 
     if (!cart || cart.items.length === 0) {
@@ -132,48 +182,48 @@ const getCheckoutPreview = async (req, res, next) => {
       return next(new ApiError(400, 'Your cart is empty or the items in it are no longer available'));
     }
 
-    let subtotal = 0;
     const validatedItems = [];
 
     for (const item of cart.items) {
       const product = item.product;
-      let unitPrice = product.basePrice != null ? product.basePrice : (product.price || 0);
-      let variantName = null;
-      let availableStock = product.stock;
+      const resolved = resolveLineItemDetails(product, {
+        variantId: item.variantId,
+        itemModel: item.itemModel,
+      });
 
-      if (item.variantId && product.variants && product.variants.length > 0) {
-        const variant = product.variants.id(item.variantId);
-        if (!variant) {
-          return next(new ApiError(400, `Option for ${product.name} is no longer available`));
-        }
-        unitPrice = variant.price;
-        variantName = variant.name;
-        availableStock = variant.stock;
+      if (resolved.error) {
+        return next(new ApiError(400, resolved.error));
       }
 
-      if (availableStock < item.quantity) {
+      if (resolved.availableStock < item.quantity) {
         return next(
           new ApiError(
             400,
-            `Insufficient stock for "${product.name}${variantName ? ` - ${variantName}` : ''}". Only ${availableStock} left.`
+            `Insufficient stock for "${product.name}${resolved.variantName ? ` - ${resolved.variantName}` : ''}". Only ${resolved.availableStock} left.`
           )
         );
       }
 
-      const itemTotal = unitPrice * item.quantity;
-      subtotal += itemTotal;
+      const itemTotal = resolved.unitPrice * item.quantity;
 
       validatedItems.push({
         productId: product._id,
-        variantId: item.variantId,
+        itemModel: resolved.itemModel,
+        isWholesale: resolved.isWholesale,
+        variantId: resolved.variantId,
         name: product.name,
-        variantName,
-        price: unitPrice,
+        variantName: resolved.variantName,
+        packQuantity: resolved.packQuantity,
+        deliveryCharge: resolved.deliveryCharge,
+        price: resolved.unitPrice,
         quantity: item.quantity,
         image: (product.images && product.images[0]) || null,
         itemTotal
       });
     }
+
+    const shippingSummary = calculateOrderShipping(validatedItems);
+    const subtotal = shippingSummary.subtotal;
 
     // Coupon calculation
     let discount = 0;
@@ -189,20 +239,14 @@ const getCheckoutPreview = async (req, res, next) => {
       }
     }
 
-    const FREE_SHIPPING_THRESHOLD = 499;
-    const STANDARD_SHIPPING_FEE = 49;
-    const shippingFee = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : STANDARD_SHIPPING_FEE;
-    const total = Math.max(0, subtotal - discount + shippingFee);
+    const total = Math.max(0, subtotal - discount + shippingSummary.shippingFee);
 
     return ApiResponse.send(res, 200, {
       items: validatedItems,
       pricing: {
-        subtotal,
+        ...shippingSummary,
         discount,
         couponCode: appliedCoupon,
-        shippingFee,
-        freeShippingThreshold: FREE_SHIPPING_THRESHOLD,
-        isFreeShippingEligible: subtotal >= FREE_SHIPPING_THRESHOLD,
         total
       }
     });
@@ -217,7 +261,7 @@ const getCheckoutPreview = async (req, res, next) => {
 const createOrder = async (req, res, next) => {
   let appliedCoupon = null;
   try {
-    const { shippingAddress, couponCode, paymentMethod = 'razorpay', items: guestItems, shippingMethod = 'standard' } = req.body;
+    const { shippingAddress, couponCode, paymentMethod = 'razorpay', items: guestItems } = req.body;
 
     if (!shippingAddress || !shippingAddress.fullName || !shippingAddress.phone || !shippingAddress.street || !shippingAddress.city || !shippingAddress.state || !shippingAddress.postalCode) {
       return next(new ApiError(400, 'Please provide a complete shipping address'));
@@ -225,22 +269,40 @@ const createOrder = async (req, res, next) => {
 
     let cartItems = [];
 
-    // Prioritize the actual checkout items passed from the client if provided
+    // Prioritize the actual checkout items passed from the client if provided (supports retail Product & wholesale B2BProduct)
     if (Array.isArray(guestItems) && guestItems.length > 0) {
       for (const git of guestItems) {
-        const prod = await Product.findOne({ _id: git.id || git.product || git._id, isActive: true, isDeleted: false });
+        const targetId = git.id || git.product || git._id;
+        if (!targetId) continue;
+
+        let prod = null;
+        let itemModel = 'Product';
+        if (git.isWholesale) {
+          prod = await B2BProduct.findOne({ _id: targetId, isActive: true, isDeleted: false });
+          if (prod) itemModel = 'B2BProduct';
+        }
+        if (!prod) {
+          prod = await Product.findOne({ _id: targetId, isActive: true, isDeleted: false });
+          if (prod) itemModel = 'Product';
+        }
+        if (!prod) {
+          prod = await B2BProduct.findOne({ _id: targetId, isActive: true, isDeleted: false });
+          if (prod) itemModel = 'B2BProduct';
+        }
+
         if (prod) {
           cartItems.push({
             product: prod,
+            itemModel,
             variantId: git.variantId || null,
-            quantity: git.quantity || 1
+            quantity: Math.max(1, parseInt(git.quantity, 10) || 1)
           });
         }
       }
     } else if (req.user) {
       const cart = await Cart.findOne({ user: req.user._id }).populate({
         path: 'items.product',
-        select: 'name slug basePrice originalPrice images stock variants isActive isDeleted'
+        select: PRODUCT_POPULATE_SELECT
       });
 
       if (cart && cart.items.length > 0) {
@@ -260,46 +322,46 @@ const createOrder = async (req, res, next) => {
       return next(new ApiError(400, 'Cannot place order with an empty cart'));
     }
 
-    let subtotal = 0;
     const orderItems = [];
 
-    // 1. Verify stock and calculate subtotal
+    // 1. Verify stock and resolve authoritative pack/variant pricing + delivery charges
     for (const item of cartItems) {
       const product = item.product;
-      let unitPrice = product.basePrice != null ? product.basePrice : (product.price || 0);
-      let variantName = null;
-      let availableStock = product.stock;
+      const resolved = resolveLineItemDetails(product, {
+        variantId: item.variantId,
+        itemModel: item.itemModel,
+      });
 
-      if (item.variantId && product.variants && product.variants.length > 0) {
-        const variant = product.variants.id(item.variantId);
-        if (!variant) {
-          return next(new ApiError(400, `Selected option for ${product.name} not found`));
-        }
-        unitPrice = variant.price;
-        variantName = variant.name;
-        availableStock = variant.stock;
+      if (resolved.error) {
+        return next(new ApiError(400, resolved.error));
       }
 
-      if (availableStock < item.quantity) {
+      if (resolved.availableStock < item.quantity) {
         return next(
           new ApiError(
             400,
-            `Insufficient stock for "${product.name}${variantName ? ` - ${variantName}` : ''}".`
+            `Insufficient stock for "${product.name}${resolved.variantName ? ` - ${resolved.variantName}` : ''}".`
           )
         );
       }
 
-      subtotal += unitPrice * item.quantity;
       orderItems.push({
         product: product._id,
-        variantId: item.variantId || null,
+        itemModel: resolved.itemModel,
+        isWholesale: resolved.isWholesale,
+        variantId: resolved.variantId || null,
         name: product.name,
-        variantName,
-        price: unitPrice,
+        variantName: resolved.variantName,
+        packQuantity: resolved.packQuantity,
+        deliveryCharge: resolved.deliveryCharge,
+        price: resolved.unitPrice,
         quantity: item.quantity,
         image: (product.images && product.images[0]) || null
       });
     }
+
+    const shippingSummary = calculateOrderShipping(orderItems);
+    const subtotal = shippingSummary.subtotal;
 
     // 2. Atomic Coupon calculation and increment
     let discount = 0;
@@ -335,11 +397,9 @@ const createOrder = async (req, res, next) => {
       appliedCoupon = couponDoc.code;
     }
 
-    const FREE_SHIPPING_THRESHOLD = 499;
-    const STANDARD_SHIPPING_FEE = 49;
-
-    const shippingFee = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : STANDARD_SHIPPING_FEE;
-
+    const retailShippingFee = shippingSummary.retailShippingFee;
+    const b2bShippingFee = shippingSummary.b2bShippingFee;
+    const shippingFee = shippingSummary.shippingFee;
     const total = Math.max(0, subtotal - discount + shippingFee);
 
     // 3. Stock Allocation for COD
@@ -401,6 +461,8 @@ const createOrder = async (req, res, next) => {
         subtotal,
         discount,
         couponCode: appliedCoupon,
+        retailShippingFee,
+        b2bShippingFee,
         shippingFee,
         total
       },

@@ -2,6 +2,7 @@ const Product = require('../models/product.model');
 const CustomProduct = require('../models/customProduct.model');
 const B2BProduct = require('../models/b2bProduct.model');
 const Category = require('../models/category.model');
+const { resolveB2BPackOptions } = require('../utils/shipping.util');
 
 const escapeXml = (str) =>
   String(str || '')
@@ -50,12 +51,16 @@ const getSitemapXml = async (req, res, next) => {
     const baseUrl = resolveBaseUrl(req);
     const todayIso = new Date().toISOString().split('T')[0];
 
-    const [products, customProducts, categories] = await Promise.all([
+    const [products, customProducts, b2bProducts, categories] = await Promise.all([
       Product.find({ isActive: true, isDeleted: false })
         .select('slug name images updatedAt')
         .sort({ updatedAt: -1 })
         .lean(),
       CustomProduct.find({ isActive: true, isDeleted: false })
+        .select('slug name images updatedAt')
+        .sort({ updatedAt: -1 })
+        .lean(),
+      B2BProduct.find({ isActive: true, isDeleted: false })
         .select('slug name images updatedAt')
         .sort({ updatedAt: -1 })
         .lean(),
@@ -137,6 +142,26 @@ const getSitemapXml = async (req, res, next) => {
       });
     });
 
+    // Add B2B wholesale products with Google Image tags
+    b2bProducts.forEach((bp) => {
+      if (!bp?.slug) return;
+      const images = (Array.isArray(bp.images) ? bp.images : [])
+        .map((img) => toAbsoluteMediaUrl(img, baseUrl))
+        .filter(Boolean)
+        .slice(0, 5);
+
+      urls.push({
+        loc: `${baseUrl}/b2b/${encodeURIComponent(bp.slug)}`,
+        lastmod: bp.updatedAt ? new Date(bp.updatedAt).toISOString().split('T')[0] : todayIso,
+        changefreq: 'weekly',
+        priority: '0.8',
+        images: images.map((imgUrl) => ({
+          loc: imgUrl,
+          title: bp.name,
+        })),
+      });
+    });
+
     const xmlEntries = urls
       .map((entry) => {
         const imageXml = (entry.images || [])
@@ -196,7 +221,7 @@ const getLlmsFullTxt = async (req, res, next) => {
         .limit(60)
         .lean(),
       B2BProduct.find({ isActive: true, isDeleted: false })
-        .select('name slug description category price basePrice moq tierPricing customBrandingAvailable leadTime')
+        .select('name slug description category packOptions price basePrice moq tierPricing customBrandingAvailable leadTime')
         .sort({ updatedAt: -1 })
         .limit(60)
         .lean(),
@@ -273,13 +298,18 @@ const getLlmsFullTxt = async (req, res, next) => {
       lines.push(`## Wholesale & B2B Bulk Catalog (${b2bProducts.length} Active Items)`);
       lines.push('');
       b2bProducts.forEach((bp) => {
-        const unitPrice = bp.price || bp.basePrice || (bp.tierPricing?.[0]?.unitPrice ?? 0);
-        const priceStr = unitPrice > 0 ? `₹${Number(unitPrice).toLocaleString('en-IN')}/unit` : 'Tiered bulk pricing';
-        const moq = bp.moq || 10;
+        const packs = resolveB2BPackOptions(bp);
+        const packSummary = packs
+          .map((pk) => {
+            const del = pk.deliveryCharge > 0 ? `₹${pk.deliveryCharge} delivery` : 'Free delivery';
+            return `${pk.label} (${pk.packQuantity} pcs): ₹${Number(pk.packPrice).toLocaleString('en-IN')} + ${del}`;
+          })
+          .join(' | ');
         const desc = String(bp.description || '').replace(/\s+/g, ' ').trim().slice(0, 220);
         lines.push(`### ${bp.name}`);
-        lines.push(`- URL: ${baseUrl}/b2b`);
-        lines.push(`- Category: ${bp.category} | Starting Rate: ${priceStr} | MOQ: ${moq} units | GST Invoice: Share GSTIN on WhatsApp (+91 70149 45523)`);
+        lines.push(`- URL: ${baseUrl}/b2b/${encodeURIComponent(bp.slug || bp._id)}`);
+        lines.push(`- Category: ${bp.category} | GST Invoice: Share GSTIN on WhatsApp (+91 70149 45523)`);
+        if (packSummary) lines.push(`- Pack Options: ${packSummary}`);
         if (desc) lines.push(`- Details: ${desc}`);
         lines.push('');
       });

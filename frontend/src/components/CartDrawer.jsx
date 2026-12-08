@@ -4,17 +4,8 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ShoppingBag, X, Minus, Plus, Trash2, Lock, ShieldCheck } from 'lucide-react';
 import { useWishlist } from '../context/WishlistContext';
+import { calculateCartTotals, parsePrice } from '../utils/shipping';
 import './CartDrawer.css';
-
-// Helper to safely parse numeric price
-function parsePrice(price) {
-  if (typeof price === 'number') return price;
-  if (!price) return 0;
-  const cleaned = String(price).replace(/[^0-9.]/g, '');
-  return parseFloat(cleaned) || 0;
-}
-
-const FREE_SHIPPING_THRESHOLD = 499;
 
 export default function CartDrawer({ onSelectProduct, onNavigateShop, onNavigateCart, onNavigateCheckout }) {
   const navigate = useNavigate();
@@ -58,18 +49,20 @@ export default function CartDrawer({ onSelectProduct, onNavigateShop, onNavigate
       onSelectProduct(item);
       return;
     }
-    navigate(`/product/${item.slug || item.id}`);
+    const base = item.isWholesale ? '/b2b' : '/product';
+    navigate(`${base}/${item.slug || item.id}`);
   };
 
-  // Calculate actual subtotal & total
-  const subtotal = cart.reduce((sum, item) => {
-    const unitPrice = parsePrice(item.price);
-    const qty = item.quantity || 1;
-    return sum + unitPrice * qty;
-  }, 0);
-
-  const amountToFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
-  const freeShippingProgress = Math.min(100, Math.round((subtotal / FREE_SHIPPING_THRESHOLD) * 100));
+  // Calculate actual subtotal & delivery (Retail threshold + B2B pack-specific delivery)
+  const {
+    subtotal,
+    shippingFee,
+    b2bShippingFee,
+    hasRetailItems,
+    hasWholesaleItems,
+    amountToFreeShipping,
+    freeShippingProgress,
+  } = calculateCartTotals(cart);
 
   return createPortal(
     <AnimatePresence>
@@ -119,25 +112,44 @@ export default function CartDrawer({ onSelectProduct, onNavigateShop, onNavigate
               </button>
             </div>
 
-            {/* ── Free Shipping Progress Bar ── */}
+            {/* ── Free Shipping / Pack Delivery Banner ── */}
             <div className="cart-shipping-banner">
-              <div className="cart-shipping-text">
-                {amountToFreeShipping > 0 ? (
-                  <span>Add <strong>₹{amountToFreeShipping}</strong> more to unlock <strong>FREE Express Shipping</strong></span>
-                ) : (
-                  <span className="cart-shipping-qualified">🎉 You've unlocked <strong>FREE Express Shipping</strong>!</span>
-                )}
-              </div>
-              <div className="cart-shipping-meter">
-                <div
-                  className="cart-shipping-fill"
-                  style={{ width: `${freeShippingProgress}%`, transition: 'width 0.4s ease' }}
-                  role="progressbar"
-                  aria-valuenow={freeShippingProgress}
-                  aria-valuemin="0"
-                  aria-valuemax="100"
-                />
-              </div>
+              {hasRetailItems ? (
+                <>
+                  <div className="cart-shipping-text">
+                    {amountToFreeShipping > 0 ? (
+                      <span>
+                        Add <strong>₹{amountToFreeShipping}</strong> more in retail items for{' '}
+                        <strong>FREE Express Shipping</strong>
+                      </span>
+                    ) : (
+                      <span className="cart-shipping-qualified">
+                        🎉 Retail items qualify for <strong>FREE Express Shipping</strong>!
+                      </span>
+                    )}
+                  </div>
+                  <div className="cart-shipping-meter">
+                    <div
+                      className="cart-shipping-fill"
+                      style={{ width: `${freeShippingProgress}%`, transition: 'width 0.4s ease' }}
+                      role="progressbar"
+                      aria-valuenow={freeShippingProgress}
+                      aria-valuemin="0"
+                      aria-valuemax="100"
+                    />
+                  </div>
+                </>
+              ) : (
+                <div className="cart-shipping-text">
+                  <span>
+                    B2B Pack Delivery:{' '}
+                    <strong>
+                      {b2bShippingFee > 0 ? `₹${b2bShippingFee.toLocaleString('en-IN')}` : 'FREE'}
+                    </strong>{' '}
+                    (per chosen pack option)
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* ── Drawer Body ── */}
@@ -217,10 +229,19 @@ export default function CartDrawer({ onSelectProduct, onNavigateShop, onNavigate
                             </button>
                           </div>
 
-                          {/* Variant tag if present */}
-                          {(item.selectedVariant || item.variantName) && (
+                          {/* Variant / Pack tag if present */}
+                          {(item.selectedVariant?.label || item.variantName) && (
                             <span className="cart-item-variant">
-                              Option: {item.selectedVariant?.label || item.variantName}
+                              {item.isWholesale ? 'Pack: ' : 'Option: '}
+                              {item.selectedVariant?.label || item.variantName}
+                            </span>
+                          )}
+                          {item.isWholesale && (
+                            <span className="cart-item-variant" style={{ color: '#0f766e', display: 'block', marginTop: 2 }}>
+                              Delivery:{' '}
+                              {Number(item.deliveryCharge) > 0
+                                ? `₹${Number(item.deliveryCharge).toLocaleString('en-IN')} / pack`
+                                : 'Free delivery'}
                             </span>
                           )}
 
@@ -273,9 +294,13 @@ export default function CartDrawer({ onSelectProduct, onNavigateShop, onNavigate
                   <span className="cart-subtotal-value">₹{subtotal.toLocaleString()}</span>
                 </div>
                 <div className="cart-subtotal-note">
-                  <span>Delivery Charges</span>
-                  <span className={amountToFreeShipping === 0 ? 'text-free' : ''}>
-                    {amountToFreeShipping === 0 ? 'FREE' : '₹49 at checkout'}
+                  <span>
+                    {hasWholesaleItems && !hasRetailItems
+                      ? 'Pack Delivery Charges'
+                      : 'Delivery Charges'}
+                  </span>
+                  <span className={shippingFee === 0 ? 'text-free' : ''}>
+                    {shippingFee === 0 ? 'FREE' : `₹${shippingFee.toLocaleString('en-IN')}`}
                   </span>
                 </div>
 

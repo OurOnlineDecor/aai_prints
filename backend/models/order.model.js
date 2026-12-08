@@ -3,8 +3,17 @@ const mongoose = require('mongoose');
 const orderItemSchema = new mongoose.Schema({
   product: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'Product',
+    refPath: 'items.itemModel',
     required: true
+  },
+  itemModel: {
+    type: String,
+    enum: ['Product', 'B2BProduct'],
+    default: 'Product'
+  },
+  isWholesale: {
+    type: Boolean,
+    default: false
   },
   variantId: {
     type: mongoose.Schema.Types.ObjectId,
@@ -17,6 +26,15 @@ const orderItemSchema = new mongoose.Schema({
   variantName: {
     type: String,
     default: null
+  },
+  packQuantity: {
+    type: Number,
+    default: null
+  },
+  deliveryCharge: {
+    type: Number,
+    default: 0,
+    min: 0
   },
   price: {
     type: Number,
@@ -65,6 +83,8 @@ const orderSchema = new mongoose.Schema(
       subtotal: { type: Number, required: true, min: 0 },
       discount: { type: Number, default: 0, min: 0 },
       couponCode: { type: String, default: null },
+      retailShippingFee: { type: Number, default: 0, min: 0 },
+      b2bShippingFee: { type: Number, default: 0, min: 0 },
       shippingFee: { type: Number, default: 0, min: 0 },
       total: { type: Number, required: true, min: 0 }
     },

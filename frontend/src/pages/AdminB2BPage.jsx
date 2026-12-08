@@ -14,12 +14,14 @@ import {
   Loader2,
   Pencil,
   ArrowLeft,
+  ArrowRight,
   ExternalLink,
   Save,
   Sparkles,
-  DollarSign,
   Package,
   Image as ImageIcon,
+  Truck,
+  Star,
 } from 'lucide-react';
 import { api } from '../services/api';
 import {
@@ -29,27 +31,316 @@ import {
   deleteB2BProduct,
   B2B_CATEGORIES,
 } from '../services/b2bService';
+import { resolveProductPackOptions } from '../utils/shipping';
 import SeoHead from '../components/SeoHead';
 import './AdminB2BPage.css';
+
+function createDefaultPackOption(packQuantity = 10, packPrice = 450, deliveryCharge = 0) {
+  return {
+    label: `Pack of ${packQuantity}`,
+    packQuantity,
+    packPrice,
+    deliveryCharge,
+    stock: 100,
+  };
+}
+
+/**
+ * Reusable Pack Options Editor (Amount, Package Price, Delivery Charge, Stock)
+ */
+function PackOptionsEditor({
+  entries,
+  onAdd,
+  onUpdate,
+  onRemove,
+  inputClassName = 'admin-b2b-input',
+}) {
+  return (
+    <div className="b2b-tier-pricing-wrap">
+      <div className="admin-price-entries-list">
+        {entries.map((entry, idx) => {
+          const qty = Math.max(1, Number(entry.packQuantity) || 1);
+          const price = Number(entry.packPrice) || 0;
+          const perUnit = price > 0 ? Math.round((price / qty) * 100) / 100 : 0;
+
+          return (
+            <div key={idx} className="admin-pack-entry-row">
+              <div className="entry-col">
+                <label>Pack Name / Label</label>
+                <input
+                  type="text"
+                  className={inputClassName}
+                  value={entry.label}
+                  onChange={(e) => onUpdate(idx, 'label', e.target.value)}
+                  placeholder={`e.g. Pack of ${qty}`}
+                />
+              </div>
+
+              <div className="entry-col">
+                <label>Items in Pack *</label>
+                <input
+                  type="number"
+                  min="1"
+                  className={inputClassName}
+                  value={entry.packQuantity}
+                  onChange={(e) => onUpdate(idx, 'packQuantity', e.target.value)}
+                  placeholder="e.g. 10"
+                  required
+                />
+              </div>
+
+              <div className="entry-col">
+                <label>
+                  Package Price (₹) *{' '}
+                  {perUnit > 0 && (
+                    <span className="b2b-pack-per-unit" style={{ display: 'inline', marginLeft: 4 }}>
+                      (₹{perUnit}/pc)
+                    </span>
+                  )}
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  className={inputClassName}
+                  value={entry.packPrice}
+                  onChange={(e) => onUpdate(idx, 'packPrice', e.target.value)}
+                  placeholder="e.g. 1500"
+                  required
+                />
+              </div>
+
+              <div className="entry-col">
+                <label>Delivery Charge (₹) *</label>
+                <input
+                  type="number"
+                  min="0"
+                  className={inputClassName}
+                  value={entry.deliveryCharge}
+                  onChange={(e) => onUpdate(idx, 'deliveryCharge', e.target.value)}
+                  placeholder="0 for Free"
+                  required
+                />
+              </div>
+
+              <div className="entry-col">
+                <label>Packs in Stock</label>
+                <input
+                  type="number"
+                  min="0"
+                  className={inputClassName}
+                  value={entry.stock}
+                  onChange={(e) => onUpdate(idx, 'stock', e.target.value)}
+                  placeholder="100"
+                />
+              </div>
+
+              <button
+                type="button"
+                className="entry-del-btn"
+                onClick={() => onRemove(idx)}
+                disabled={entries.length <= 1}
+                title="Remove pack option"
+              >
+                <Trash2 size={16} />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="add-tier-action-row" style={{ marginTop: 12 }}>
+        <button type="button" className="admin-b2b-btn-secondary" onClick={onAdd}>
+          <Plus size={14} /> Add Another Pack Option
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Reusable Multi-Image Uploader & Gallery Grid
+ */
+function MultiImageUploader({
+  images,
+  onUploadFiles,
+  onRemove,
+  onMove,
+  isUploading,
+  uploadError,
+  isDragging,
+  setIsDragging,
+  fileInputRef,
+  showManualUrl,
+  setShowManualUrl,
+  manualUrlInput,
+  setManualUrlInput,
+  onAddManualUrl,
+}) {
+  return (
+    <div>
+      <div
+        className={`admin-b2b-upload-dropzone ${isDragging ? 'dragging' : ''} ${
+          isUploading ? 'uploading' : ''
+        }`}
+        onClick={() => !isUploading && fileInputRef.current && fileInputRef.current.click()}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setIsDragging(true);
+        }}
+        onDragLeave={() => setIsDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setIsDragging(false);
+          const files = Array.from(e.dataTransfer.files || []);
+          if (files.length > 0) onUploadFiles(files);
+        }}
+      >
+        {isUploading ? (
+          <div className="admin-b2b-upload-content">
+            <Loader2 size={26} className="admin-b2b-spin" style={{ color: 'var(--teal)' }} />
+            <strong>Uploading Images to Cloudinary...</strong>
+            <small>Generating CDN links</small>
+          </div>
+        ) : (
+          <div className="admin-b2b-upload-content">
+            <div className="admin-b2b-upload-icon-circle">
+              <UploadCloud size={22} style={{ color: 'var(--teal)' }} />
+            </div>
+            <strong>Click to upload product photos (Multiple allowed)</strong>
+            <small>or drag &amp; drop up to 8 images at once (JPG, PNG, WEBP up to 10MB each)</small>
+            <span className="admin-b2b-upload-btn-chip">Choose Photos</span>
+          </div>
+        )}
+      </div>
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        accept="image/jpeg,image/png,image/webp,image/gif"
+        style={{ display: 'none' }}
+        onChange={(e) => {
+          const files = Array.from(e.target.files || []);
+          if (files.length > 0) onUploadFiles(files);
+        }}
+        disabled={isUploading}
+      />
+
+      {uploadError && (
+        <div className="admin-b2b-upload-error">
+          <AlertCircle size={14} />
+          <span>{uploadError}</span>
+        </div>
+      )}
+
+      {images.length > 0 && (
+        <div className="admin-b2b-gallery-grid">
+          {images.map((url, idx) => (
+            <div key={`${url}-${idx}`} className="admin-b2b-gallery-card">
+              <div className="admin-b2b-gallery-img-wrap">
+                <img
+                  src={url}
+                  alt={`Wholesale asset ${idx + 1}`}
+                  onError={(e) => {
+                    e.currentTarget.src = '/new-images/product-placeholder.jpg';
+                  }}
+                />
+                {idx === 0 && <span className="admin-b2b-primary-pill">Primary</span>}
+              </div>
+              <div className="admin-b2b-gallery-actions">
+                <div style={{ display: 'flex', gap: 4 }}>
+                  <button
+                    type="button"
+                    className="gallery-mini-btn"
+                    onClick={() => onMove(idx, idx - 1)}
+                    disabled={idx === 0}
+                    title="Move left"
+                  >
+                    <ArrowLeft size={12} />
+                  </button>
+                  <button
+                    type="button"
+                    className="gallery-mini-btn"
+                    onClick={() => onMove(idx, idx + 1)}
+                    disabled={idx === images.length - 1}
+                    title="Move right"
+                  >
+                    <ArrowRight size={12} />
+                  </button>
+                  {idx > 0 && (
+                    <button
+                      type="button"
+                      className="gallery-mini-btn"
+                      onClick={() => onMove(idx, 0)}
+                      title="Make primary cover"
+                    >
+                      <Star size={11} />
+                    </button>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="gallery-mini-btn danger"
+                  onClick={() => onRemove(idx)}
+                  title="Remove photo"
+                >
+                  <Trash2 size={12} />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="admin-b2b-manual-toggle">
+        <button
+          type="button"
+          className="admin-b2b-link-toggle"
+          onClick={() => setShowManualUrl(!showManualUrl)}
+        >
+          {showManualUrl ? '− Hide image URL input' : '+ Or add photo via direct URL'}
+        </button>
+        {showManualUrl && (
+          <div className="admin-b2b-manual-url-row">
+            <input
+              type="text"
+              className="admin-b2b-input"
+              placeholder="https://... or /new-images/..."
+              value={manualUrlInput}
+              onChange={(e) => setManualUrlInput(e.target.value)}
+            />
+            <button
+              type="button"
+              className="admin-b2b-btn-secondary"
+              onClick={onAddManualUrl}
+            >
+              Add URL
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function AdminB2BPage({ onNavigateHome, onNavigateB2BPortal }) {
   const navigate = useNavigate();
   const handleHome = onNavigateHome || (() => navigate('/'));
   const handlePortal = onNavigateB2BPortal || (() => navigate('/b2b'));
 
-  const [activeTab, setActiveTab] = useState('products'); // 'add' | 'products'
+  const [activeTab, setActiveTab] = useState('products');
   const [b2bProducts, setB2bProducts] = useState([]);
   const [isLoadingProducts, setIsLoadingProducts] = useState(false);
   const [feedback, setFeedback] = useState(null);
 
   // ── Add Wholesale Product Form State ──
   const [name, setName] = useState('');
-  const [category, setCategory] = useState('Bulk Wall Art');
+  const [category, setCategory] = useState('Corrugated Box');
   const [description, setDescription] = useState('');
-  const [stock, setStock] = useState(500);
   const [dimensions, setDimensions] = useState('');
   const [material, setMaterial] = useState('');
-  const [imageUrl, setImageUrl] = useState('');
+  const [images, setImages] = useState([]);
+  const [manualUrlInput, setManualUrlInput] = useState('');
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [uploadError, setUploadError] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -57,31 +348,27 @@ export default function AdminB2BPage({ onNavigateHome, onNavigateB2BPortal }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const fileInputRef = useRef(null);
 
-  // Variable Pricing Entries State for Add Form
-  const [priceEntries, setPriceEntries] = useState([
-    { minQty: 25, maxQty: '', unitPrice: 450 },
+  const [packEntries, setPackEntries] = useState([
+    createDefaultPackOption(10, 450, 80),
   ]);
 
   // ── Edit Wholesale Product Modal State ──
   const [editingProduct, setEditingProduct] = useState(null);
   const [editName, setEditName] = useState('');
-  const [editCategory, setEditCategory] = useState('Bulk Wall Art');
+  const [editCategory, setEditCategory] = useState('Corrugated Box');
   const [editDescription, setEditDescription] = useState('');
-  const [editStock, setEditStock] = useState(500);
   const [editDimensions, setEditDimensions] = useState('');
   const [editMaterial, setEditMaterial] = useState('');
-  const [editImageUrl, setEditImageUrl] = useState('');
+  const [editImages, setEditImages] = useState([]);
+  const [editManualUrlInput, setEditManualUrlInput] = useState('');
   const [isUploadingEditImage, setIsUploadingEditImage] = useState(false);
   const [editUploadError, setEditUploadError] = useState(null);
   const [showEditManualUrl, setShowEditManualUrl] = useState(false);
   const [isUpdatingProduct, setIsUpdatingProduct] = useState(false);
   const [isEditDragging, setIsEditDragging] = useState(false);
   const editFileInputRef = useRef(null);
+  const [editPackEntries, setEditPackEntries] = useState([]);
 
-  // Variable Pricing Entries State for Edit Modal
-  const [editPriceEntries, setEditPriceEntries] = useState([]);
-
-  // Keyboard Shortcuts for Wholesale Edit Modal (Esc to close, Ctrl/Cmd + S to save)
   useEffect(() => {
     if (!editingProduct) return;
     const handleKeyDown = (e) => {
@@ -97,15 +384,11 @@ export default function AdminB2BPage({ onNavigateHome, onNavigateB2BPortal }) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [editingProduct]);
 
-  // Smooth scroll to section in edit modal
   const scrollToEditSection = (id) => {
     const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  // Load Wholesale Catalog
   const loadProducts = async () => {
     setIsLoadingProducts(true);
     const prods = await fetchB2BProducts();
@@ -117,105 +400,137 @@ export default function AdminB2BPage({ onNavigateHome, onNavigateB2BPortal }) {
     loadProducts();
   }, []);
 
-  // ── Variable Pricing Handlers (Add Form) ──
-  const handleAddPriceEntry = () => {
-    const last = priceEntries[priceEntries.length - 1];
-    const nextMin =
-      last && last.maxQty
-        ? Number(last.maxQty) + 1
-        : last
-        ? Number(last.minQty) + 25
-        : 50;
-    const nextPrice = last
-      ? Math.max(10, Math.round(Number(last.unitPrice) * 0.9))
-      : 400;
-    setPriceEntries([
-      ...priceEntries,
-      { minQty: nextMin, maxQty: '', unitPrice: nextPrice },
-    ]);
+  // ── Shared Pack Entry Mutations ──
+  const addPackRow = (setter) => {
+    setter((prev) => {
+      const last = prev[prev.length - 1];
+      const nextQty = last ? Math.max(1, Number(last.packQuantity) + 15) : 10;
+      const nextPrice = last ? Math.max(50, Math.round(Number(last.packPrice) * 2)) : 900;
+      const nextDel = last ? Number(last.deliveryCharge) || 0 : 0;
+      return [...prev, createDefaultPackOption(nextQty, nextPrice, nextDel)];
+    });
   };
 
-  const handleUpdatePriceEntry = (idx, field, val) => {
-    const updated = [...priceEntries];
-    updated[idx][field] = val;
-    setPriceEntries(updated);
+  const updatePackRow = (setter, idx, field, val) => {
+    setter((prev) =>
+      prev.map((row, i) => {
+        if (i !== idx) return row;
+        const updated = { ...row, [field]: val };
+        if (field === 'packQuantity' && (!row.label || row.label === `Pack of ${row.packQuantity}`)) {
+          updated.label = `Pack of ${val || 1}`;
+        }
+        return updated;
+      })
+    );
   };
 
-  const handleRemovePriceEntry = (idx) => {
-    if (priceEntries.length <= 1) return;
-    setPriceEntries(priceEntries.filter((_, i) => i !== idx));
+  const removePackRow = (setter, idx) => {
+    setter((prev) => (prev.length <= 1 ? prev : prev.filter((_, i) => i !== idx)));
   };
 
-  // ── Variable Pricing Handlers (Edit Modal) ──
-  const handleAddEditPriceEntry = () => {
-    const last = editPriceEntries[editPriceEntries.length - 1];
-    const nextMin =
-      last && last.maxQty
-        ? Number(last.maxQty) + 1
-        : last
-        ? Number(last.minQty) + 25
-        : 50;
-    const nextPrice = last
-      ? Math.max(10, Math.round(Number(last.unitPrice) * 0.9))
-      : 400;
-    setEditPriceEntries([
-      ...editPriceEntries,
-      { minQty: nextMin, maxQty: '', unitPrice: nextPrice },
-    ]);
-  };
-
-  const handleUpdateEditPriceEntry = (idx, field, val) => {
-    const updated = [...editPriceEntries];
-    updated[idx][field] = val;
-    setEditPriceEntries(updated);
-  };
-
-  const handleRemoveEditPriceEntry = (idx) => {
-    if (editPriceEntries.length <= 1) return;
-    setEditPriceEntries(editPriceEntries.filter((_, i) => i !== idx));
-  };
-
-  // ── Single Image Upload for New Product ──
-  const handleSingleFileUpload = async (file) => {
-    if (!file) return;
-
-    if (!file.type.startsWith('image/')) {
-      setUploadError('Please select a valid image file (PNG, JPG, WEBP).');
-      return;
-    }
-
-    if (file.size > 10 * 1024 * 1024) {
-      setUploadError('Image size exceeds 10MB limit.');
+  // ── Shared Multi-Image Upload & Gallery Handlers ──
+  const uploadMultipleFiles = async (files, setImagesFn, setLoadingFn, setErrFn, inputRef) => {
+    const validFiles = files.filter((f) => f.type.startsWith('image/') && f.size <= 10 * 1024 * 1024);
+    if (validFiles.length === 0) {
+      setErrFn('Please select valid image files (PNG, JPG, WEBP) under 10MB each.');
       return;
     }
 
     try {
-      setIsUploadingImage(true);
-      setUploadError(null);
+      setLoadingFn(true);
+      setErrFn(null);
 
       const formData = new FormData();
-      formData.append('image', file);
+      validFiles.slice(0, 8).forEach((f) => formData.append('images', f));
       formData.append('folder', 'aai_prints/wholesale');
 
-      const res = await api.post('/media/upload', formData);
-      const uploadedUrl = res.data?.asset?.url || res.data?.asset?.secureUrl;
+      const res = await api.post('/media/upload-multiple', formData);
+      const uploadedUrls = (res.data?.assets || [])
+        .map((a) => a.url || a.secureUrl)
+        .filter(Boolean);
 
-      if (uploadedUrl) {
-        setImageUrl(uploadedUrl);
+      if (uploadedUrls.length > 0) {
+        setImagesFn((prev) => [...prev, ...uploadedUrls]);
       } else {
-        throw new Error('Image uploaded but failed to retrieve CDN URL');
+        throw new Error('Images uploaded but failed to retrieve CDN URLs.');
       }
     } catch (err) {
-      console.error('Wholesale image upload error:', err);
-      const msg =
-        err.data?.message ||
-        err.message ||
-        'Image upload to Cloudinary failed. You can also paste an image URL directly.';
-      setUploadError(msg);
+      console.error('Wholesale multi-image upload error:', err);
+      setErrFn(err.data?.message || err.message || 'Image upload failed. You can also add URLs directly.');
     } finally {
-      setIsUploadingImage(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
+      setLoadingFn(false);
+      if (inputRef.current) inputRef.current.value = '';
     }
+  };
+
+  const addManualImageUrl = (rawVal, setManualFn, setImagesFn, setErrFn) => {
+    const trimmed = rawVal.trim();
+    if (!trimmed) return;
+    if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://') && !trimmed.startsWith('/')) {
+      setErrFn('Please enter a valid HTTP/HTTPS or local image path.');
+      return;
+    }
+    setImagesFn((prev) => [...prev, trimmed]);
+    setManualFn('');
+    setErrFn(null);
+  };
+
+  const removeImageAt = async (idx, list, setImagesFn) => {
+    const targetUrl = list[idx];
+    setImagesFn((prev) => prev.filter((_, i) => i !== idx));
+    if (targetUrl && targetUrl.includes('cloudinary.com')) {
+      api.delete(`/media?url=${encodeURIComponent(targetUrl)}`).catch(() => null);
+    }
+  };
+
+  const moveImageAt = (fromIdx, toIdx, setImagesFn) => {
+    setImagesFn((prev) => {
+      if (toIdx < 0 || toIdx >= prev.length) return prev;
+      const copy = [...prev];
+      const [moved] = copy.splice(fromIdx, 1);
+      copy.splice(toIdx, 0, moved);
+      return copy;
+    });
+  };
+
+  const buildSanitizedPackPayload = (entries, setErrFn) => {
+    if (!entries || entries.length === 0) {
+      setErrFn('Please add at least one Pack Option.');
+      return null;
+    }
+    const sanitized = [];
+    for (const entry of entries) {
+      const packQuantity = parseInt(entry.packQuantity, 10);
+      const packPrice = Number(entry.packPrice);
+      const deliveryCharge = Number(entry.deliveryCharge);
+      const stock = entry.stock !== '' && entry.stock != null ? Math.max(0, parseInt(entry.stock, 10) || 0) : 100;
+
+      if (isNaN(packQuantity) || packQuantity < 1) {
+        setErrFn('Each Pack Option must specify at least 1 item.');
+        return null;
+      }
+      if (isNaN(packPrice) || packPrice <= 0) {
+        setErrFn('Each Pack Option must have a valid package price (₹).');
+        return null;
+      }
+      if (isNaN(deliveryCharge) || deliveryCharge < 0) {
+        setErrFn('Delivery charge must be 0 or greater.');
+        return null;
+      }
+      const clean = {
+        label: entry.label && entry.label.trim() ? entry.label.trim() : `Pack of ${packQuantity}`,
+        packQuantity,
+        packPrice,
+        deliveryCharge,
+        stock,
+        inStock: stock > 0,
+      };
+      if (entry._id && /^[0-9a-fA-F]{24}$/.test(String(entry._id))) {
+        clean._id = entry._id;
+      }
+      sanitized.push(clean);
+    }
+    return sanitized;
   };
 
   // ── Create Wholesale Product ──
@@ -224,57 +539,30 @@ export default function AdminB2BPage({ onNavigateHome, onNavigateB2BPortal }) {
     setFeedback(null);
     setUploadError(null);
 
-    const cleanImg = imageUrl.trim();
-    if (!cleanImg) {
-      setUploadError('Please upload 1 product photo or provide an image URL.');
-      setFeedback({
-        type: 'error',
-        message: 'Product image is required. Please upload an image or provide a URL.',
-      });
+    if (images.length === 0) {
+      setUploadError('Please upload at least 1 product photo or add an image URL.');
+      setFeedback({ type: 'error', message: 'At least 1 product photo is required.' });
       return;
     }
 
-    if (!priceEntries || priceEntries.length === 0) {
-      setFeedback({
-        type: 'error',
-        message: 'Please provide at least one price entry.',
-      });
-      return;
-    }
+    const formattedPacks = buildSanitizedPackPayload(packEntries, (msg) =>
+      setFeedback({ type: 'error', message: msg })
+    );
+    if (!formattedPacks) return;
 
-    const firstEntry = priceEntries[0];
-    const unitPrice = Number(firstEntry.unitPrice);
-    if (!unitPrice || unitPrice < 0) {
-      setFeedback({
-        type: 'error',
-        message: 'Please enter a valid unit price (₹) in the first price entry.',
-      });
-      return;
-    }
-
-    const firstMinQty = Math.max(1, Number(firstEntry.minQty) || 1);
-
-    const formattedTiers = priceEntries.map((entry) => ({
-      minQty: Math.max(1, Number(entry.minQty) || 1),
-      maxQty: entry.maxQty ? Number(entry.maxQty) : null,
-      unitPrice: Number(entry.unitPrice) || 0,
-    }));
-
+    const totalPackStock = formattedPacks.reduce((sum, p) => sum + p.stock, 0);
     setIsSubmitting(true);
 
     const payload = {
-      name,
+      name: name.trim(),
       category,
-      description,
-      price: unitPrice,
-      basePrice: unitPrice,
-      moq: firstMinQty,
-      tierPricing: formattedTiers,
-      stock: Number(stock) || 500,
-      images: [cleanImg],
+      description: description.trim(),
+      packOptions: formattedPacks,
+      stock: totalPackStock,
+      images,
       specifications: {
-        Dimensions: dimensions || '',
-        Material: material || '',
+        Dimensions: dimensions.trim(),
+        Material: material.trim(),
       },
     };
 
@@ -282,36 +570,23 @@ export default function AdminB2BPage({ onNavigateHome, onNavigateB2BPortal }) {
       await createB2BProduct(payload);
       setFeedback({
         type: 'success',
-        message: `Wholesale product "${name}" added to the store with ${formattedTiers.length} price tiers!`,
+        message: `Wholesale product "${name}" added with ${formattedPacks.length} pack option(s) and ${images.length} photo(s)!`,
       });
-      // Reset form
       setName('');
       setDescription('');
-      setPriceEntries([{ minQty: 25, maxQty: '', unitPrice: 450 }]);
-      setStock(500);
+      setPackEntries([createDefaultPackOption(10, 450, 80)]);
       setDimensions('');
       setMaterial('');
-      setImageUrl('');
+      setImages([]);
+      setManualUrlInput('');
       setShowManualUrl(false);
-      setUploadError(null);
-      // Reload products list
       loadProducts();
+      setActiveTab('products');
     } catch (err) {
-      console.warn('Backend save notice:', err.message);
-      // Local optimistic fallback
-      const localProd = {
-        id: `b2b-${Date.now()}`,
-        _id: `b2b-${Date.now()}`,
-        ...payload,
-      };
-      setB2bProducts([localProd, ...b2bProducts]);
       setFeedback({
-        type: 'success',
-        message: `Wholesale product "${name}" saved!`,
+        type: 'error',
+        message: err.data?.message || err.message || 'Failed to create wholesale product.',
       });
-      setName('');
-      setDescription('');
-      setImageUrl('');
     } finally {
       setIsSubmitting(false);
     }
@@ -321,111 +596,61 @@ export default function AdminB2BPage({ onNavigateHome, onNavigateB2BPortal }) {
   const handleOpenEditModal = (p) => {
     setEditingProduct(p);
     setEditName(p.name || '');
-    setEditCategory(p.category || 'Bulk Wall Art');
+    setEditCategory(p.category || 'Corrugated Box');
     setEditDescription(p.description || '');
-    setEditStock(p.stock != null ? p.stock : 500);
     setEditDimensions(p.specifications?.Dimensions || '');
     setEditMaterial(p.specifications?.Material || '');
-    setEditImageUrl((p.images && p.images[0]) || p.image || '');
+    setEditImages(
+      Array.isArray(p.images) && p.images.length > 0
+        ? p.images.filter(Boolean)
+        : p.image
+        ? [p.image]
+        : []
+    );
+    setEditManualUrlInput('');
     setEditUploadError(null);
     setShowEditManualUrl(false);
 
-    if (Array.isArray(p.tierPricing) && p.tierPricing.length > 0) {
-      setEditPriceEntries(
-        p.tierPricing.map((t) => ({
-          minQty: t.minQty,
-          maxQty: t.maxQty != null ? t.maxQty : '',
-          unitPrice: t.unitPrice,
-        }))
-      );
-    } else {
-      setEditPriceEntries([
-        {
-          minQty: p.moq || 25,
-          maxQty: '',
-          unitPrice: p.price != null ? p.price : 450,
-        },
-      ]);
-    }
-  };
-
-  const handleEditSingleFileUpload = async (file) => {
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      setEditUploadError('Please select a valid image file (PNG, JPG, WEBP).');
-      return;
-    }
-    if (file.size > 10 * 1024 * 1024) {
-      setEditUploadError('Image size exceeds 10MB limit.');
-      return;
-    }
-    try {
-      setIsUploadingEditImage(true);
-      setEditUploadError(null);
-      const formData = new FormData();
-      formData.append('image', file);
-      formData.append('folder', 'aai_prints/wholesale');
-
-      const res = await api.post('/media/upload', formData);
-      const uploadedUrl = res.data?.asset?.url || res.data?.asset?.secureUrl;
-      if (uploadedUrl) {
-        setEditImageUrl(uploadedUrl);
-      } else {
-        throw new Error('Image uploaded but failed to retrieve CDN URL');
-      }
-    } catch (err) {
-      console.error('Wholesale edit image upload error:', err);
-      setEditUploadError(err.data?.message || err.message || 'Image upload failed.');
-    } finally {
-      setIsUploadingEditImage(false);
-      if (editFileInputRef.current) editFileInputRef.current.value = '';
-    }
+    const resolvedPacks = resolveProductPackOptions(p);
+    setEditPackEntries(
+      resolvedPacks.length > 0
+        ? resolvedPacks.map((pk) => ({
+            _id: pk._id,
+            label: pk.label,
+            packQuantity: pk.packQuantity,
+            packPrice: pk.packPrice,
+            deliveryCharge: pk.deliveryCharge,
+            stock: pk.stock ?? 100,
+          }))
+        : [createDefaultPackOption(10, 450, 80)]
+    );
   };
 
   const handleSaveEditProduct = async (e) => {
     e.preventDefault();
     if (!editingProduct) return;
 
-    const cleanImg = editImageUrl.trim();
-    if (!cleanImg) {
-      setEditUploadError('Please upload 1 image or enter an image URL.');
+    if (editImages.length === 0) {
+      setEditUploadError('Please keep or upload at least 1 product image.');
       return;
     }
 
-    if (!editPriceEntries || editPriceEntries.length === 0) {
-      setEditUploadError('Please provide at least one price entry.');
-      return;
-    }
+    const formattedPacks = buildSanitizedPackPayload(editPackEntries, setEditUploadError);
+    if (!formattedPacks) return;
 
-    const firstEntry = editPriceEntries[0];
-    const unitPrice = Number(firstEntry.unitPrice);
-    if (!unitPrice || unitPrice < 0) {
-      setEditUploadError('Please enter a valid wholesale unit price in the first entry.');
-      return;
-    }
-
-    const firstMinQty = Math.max(1, Number(firstEntry.minQty) || 1);
-
-    const formattedTiers = editPriceEntries.map((entry) => ({
-      minQty: Math.max(1, Number(entry.minQty) || 1),
-      maxQty: entry.maxQty ? Number(entry.maxQty) : null,
-      unitPrice: Number(entry.unitPrice) || 0,
-    }));
-
+    const totalPackStock = formattedPacks.reduce((sum, p) => sum + p.stock, 0);
     setIsUpdatingProduct(true);
+
     const updatePayload = {
-      name: editName,
+      name: editName.trim(),
       category: editCategory,
-      description: editDescription,
-      price: unitPrice,
-      basePrice: unitPrice,
-      moq: firstMinQty,
-      tierPricing: formattedTiers,
-      stock: Number(editStock) || 500,
-      images: [cleanImg],
+      description: editDescription.trim(),
+      packOptions: formattedPacks,
+      stock: totalPackStock,
+      images: editImages,
       specifications: {
-        Dimensions: editDimensions,
-        Material: editMaterial,
+        Dimensions: editDimensions.trim(),
+        Material: editMaterial.trim(),
       },
     };
 
@@ -439,47 +664,36 @@ export default function AdminB2BPage({ onNavigateHome, onNavigateB2BPortal }) {
       setEditingProduct(null);
       loadProducts();
     } catch (err) {
-      console.error('Failed to update product:', err);
-      setB2bProducts((prev) =>
-        prev.map((item) =>
-          item._id === (editingProduct._id || editingProduct.id) ||
-          item.id === (editingProduct._id || editingProduct.id)
-            ? { ...item, ...updatePayload }
-            : item
-        )
-      );
-      setFeedback({
-        type: 'success',
-        message: `Wholesale product "${editName}" updated!`,
-      });
-      setEditingProduct(null);
+      setEditUploadError(err.data?.message || err.message || 'Failed to update product.');
     } finally {
       setIsUpdatingProduct(false);
     }
   };
 
-  // ── Delete Wholesale Product ──
   const handleDeleteProduct = async (id, prodName) => {
-    if (!window.confirm(`Are you sure you want to permanently remove "${prodName}" from the Wholesale catalog? This action cannot be undone.`)) {
+    if (!window.confirm(`Permanently remove "${prodName}" from the Wholesale catalog?`)) {
       return;
     }
     try {
       await deleteB2BProduct(id);
-    } catch {
-      // optimistic
-    }
-    setB2bProducts(b2bProducts.filter((p) => p.id !== id && p._id !== id));
-    setFeedback({
-      type: 'success',
-      message: `Wholesale product "${prodName}" removed from catalog.`,
-    });
-    if (editingProduct && ((editingProduct._id || editingProduct.id) === id)) {
-      setEditingProduct(null);
+      setB2bProducts((prev) => prev.filter((p) => p.id !== id && p._id !== id));
+      setFeedback({
+        type: 'success',
+        message: `Wholesale product "${prodName}" removed from catalog.`,
+      });
+      if (editingProduct && (editingProduct._id || editingProduct.id) === id) {
+        setEditingProduct(null);
+      }
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        message: err.data?.message || err.message || 'Delete failed.',
+      });
     }
   };
 
-  const totalStockUnits = b2bProducts.reduce(
-    (sum, p) => sum + (Number(p.stock) || 0),
+  const totalPacksAcrossCatalog = b2bProducts.reduce(
+    (sum, p) => sum + resolveProductPackOptions(p).length,
     0
   );
 
@@ -502,7 +716,7 @@ export default function AdminB2BPage({ onNavigateHome, onNavigateB2BPortal }) {
               <span className="admin-b2b-tag">WHOLESALE MANAGEMENT</span>
               <h1 className="admin-b2b-title">Wholesale Store Manager</h1>
               <p className="admin-b2b-sub">
-                Manage products for the Wholesale Store (`/b2b`). Configure variable price entries and minimum order quantities.
+                Create and manage B2B products with multiple photos and predetermined Pack Options (items count, package price, and pack delivery charge).
               </p>
             </div>
 
@@ -530,9 +744,9 @@ export default function AdminB2BPage({ onNavigateHome, onNavigateB2BPortal }) {
           </div>
 
           <div className="admin-b2b-stat-card">
-            <span className="admin-b2b-stat-label">Total Inventory Units</span>
-            <span className="admin-b2b-stat-value">{totalStockUnits.toLocaleString('en-IN')}</span>
-            <span className="admin-b2b-stat-sub">Units available for wholesale orders</span>
+            <span className="admin-b2b-stat-label">Configured Pack Options</span>
+            <span className="admin-b2b-stat-value">{totalPacksAcrossCatalog}</span>
+            <span className="admin-b2b-stat-sub">Predetermined packs with per-pack delivery</span>
           </div>
         </div>
 
@@ -573,7 +787,7 @@ export default function AdminB2BPage({ onNavigateHome, onNavigateB2BPortal }) {
             <div className="admin-b2b-card-header">
               <h2>Add Product to Wholesale Store</h2>
               <p>
-                Configure variable wholesale pricing and upload product media for the wholesale store.
+                Pre-configure fixed Pack Options (units per pack, package price, and specific delivery charge) and upload multiple product photos.
               </p>
             </div>
 
@@ -584,7 +798,7 @@ export default function AdminB2BPage({ onNavigateHome, onNavigateB2BPortal }) {
                   <input
                     type="text"
                     className="admin-b2b-input"
-                    placeholder="e.g. Lord Ganesha Laser-Cut Wooden Frame"
+                    placeholder="e.g. 3-Ply Corrugated Mailer Box (10x8x4 in)"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     required
@@ -613,105 +827,40 @@ export default function AdminB2BPage({ onNavigateHome, onNavigateB2BPortal }) {
                 <textarea
                   rows={3}
                   className="admin-b2b-input"
-                  placeholder="Describe the product, materials, craftsmanship, and specifications..."
+                  placeholder="Describe dimensions, ply strength, materials, GSM, and packaging details..."
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   required
                 />
               </div>
 
-              {/* ── Variable Pricing Entries Section ── */}
+              {/* ── Pack Options Builder ── */}
               <div className="admin-b2b-section-box">
                 <div className="section-box-header">
                   <div>
-                    <h3 className="section-box-title">Variable Pricing Entries *</h3>
+                    <h3 className="section-box-title">Pack Options (Amount, Price &amp; Delivery) *</h3>
                     <p className="section-box-sub">
-                      Add volume rates. The first entry's Min Qty sets the product's Minimum Order Quantity (MOQ).
+                      Buyers choose directly from these pre-set package options. Each option carries its own package price and delivery charge.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    className="admin-b2b-btn-secondary"
-                    onClick={handleAddPriceEntry}
-                  >
-                    <Plus size={14} /> + Add Another Price Entry
-                  </button>
                 </div>
 
-                <div className="admin-price-entries-list">
-                  {priceEntries.map((entry, idx) => (
-                    <div key={idx} className="admin-price-entry-row">
-                      <div className="entry-col">
-                        <label>
-                          Min Qty * {idx === 0 && <small className="text-teal">(MOQ)</small>}
-                        </label>
-                        <input
-                          type="number"
-                          min="1"
-                          className="admin-b2b-input"
-                          value={entry.minQty}
-                          onChange={(e) => handleUpdatePriceEntry(idx, 'minQty', e.target.value)}
-                          placeholder="e.g. 25"
-                          required
-                        />
-                      </div>
-                      <div className="entry-col">
-                        <label>Max Qty (leave blank for "+")</label>
-                        <input
-                          type="number"
-                          className="admin-b2b-input"
-                          value={entry.maxQty}
-                          onChange={(e) => handleUpdatePriceEntry(idx, 'maxQty', e.target.value)}
-                          placeholder="e.g. 49"
-                        />
-                      </div>
-                      <div className="entry-col">
-                        <label>Wholesale Unit Price (₹) *</label>
-                        <input
-                          type="number"
-                          min="1"
-                          className="admin-b2b-input"
-                          value={entry.unitPrice}
-                          onChange={(e) => handleUpdatePriceEntry(idx, 'unitPrice', e.target.value)}
-                          placeholder="e.g. 450"
-                          required
-                        />
-                      </div>
-                      <button
-                        type="button"
-                        className="entry-del-btn"
-                        onClick={() => handleRemovePriceEntry(idx)}
-                        disabled={priceEntries.length <= 1}
-                        title="Remove price entry"
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
+                <PackOptionsEditor
+                  entries={packEntries}
+                  onAdd={() => addPackRow(setPackEntries)}
+                  onUpdate={(idx, field, val) => updatePackRow(setPackEntries, idx, field, val)}
+                  onRemove={(idx) => removePackRow(setPackEntries, idx)}
+                />
               </div>
 
-              {/* Stock and Dimensions */}
-              <div className="admin-b2b-form-grid three-col">
-                <div className="admin-b2b-field">
-                  <label>Available Stock (Units) *</label>
-                  <input
-                    type="number"
-                    min="0"
-                    className="admin-b2b-input"
-                    value={stock}
-                    onChange={(e) => setStock(e.target.value)}
-                    required
-                  />
-                  <small className="field-hint">Total units available in inventory</small>
-                </div>
-
+              {/* Specifications */}
+              <div className="admin-b2b-form-grid">
                 <div className="admin-b2b-field">
                   <label>Product Dimensions (Optional)</label>
                   <input
                     type="text"
                     className="admin-b2b-input"
-                    placeholder="e.g. 10 x 8 x 2 inches"
+                    placeholder="e.g. 10 x 8 x 4 inches"
                     value={dimensions}
                     onChange={(e) => setDimensions(e.target.value)}
                   />
@@ -722,133 +871,40 @@ export default function AdminB2BPage({ onNavigateHome, onNavigateB2BPortal }) {
                   <input
                     type="text"
                     className="admin-b2b-input"
-                    placeholder="e.g. Solid Brass, Teak Wood"
+                    placeholder="e.g. Kraft 3-Ply Corrugated / Food-Grade Wrap"
                     value={material}
                     onChange={(e) => setMaterial(e.target.value)}
                   />
                 </div>
               </div>
 
-              {/* 1 Image Upload Dropzone */}
+              {/* Multi-Image Upload */}
               <div className="admin-b2b-field">
                 <div className="admin-b2b-field-header">
-                  <label>Product Photograph (1 Image) *</label>
-                  <span className="admin-b2b-field-sub">Upload 1 product photo or paste URL</span>
+                  <label>Product Photographs ({images.length} selected) *</label>
+                  <span className="admin-b2b-field-sub">Upload 1 or more product photos (first image is cover)</span>
                 </div>
 
-                {imageUrl ? (
-                  <div className="admin-b2b-image-card">
-                    <img
-                      src={imageUrl}
-                      alt="Wholesale product preview"
-                      className="admin-b2b-image-thumb"
-                      onError={(e) => {
-                        e.currentTarget.src = '/new-images/product-placeholder.jpg';
-                      }}
-                    />
-                    <div className="admin-b2b-image-details">
-                      <div className="admin-b2b-image-status">
-                        <CheckCircle2 size={15} style={{ color: '#059669' }} />
-                        <span>Image attached</span>
-                      </div>
-                      <span className="admin-b2b-image-filename" title={imageUrl}>
-                        {imageUrl.length > 40 ? `${imageUrl.slice(0, 37)}...` : imageUrl}
-                      </span>
-                      <div className="admin-b2b-image-actions">
-                        <button
-                          type="button"
-                          className="admin-b2b-action-link"
-                          onClick={() => fileInputRef.current && fileInputRef.current.click()}
-                          disabled={isUploadingImage}
-                        >
-                          <UploadCloud size={13} /> Change Image
-                        </button>
-                        <span className="divider">•</span>
-                        <button
-                          type="button"
-                          className="admin-b2b-action-link text-danger"
-                          onClick={() => {
-                            setImageUrl('');
-                            if (fileInputRef.current) fileInputRef.current.value = '';
-                          }}
-                        >
-                          <Trash2 size={13} /> Remove
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div
-                    className={`admin-b2b-upload-dropzone ${isDragging ? 'dragging' : ''} ${isUploadingImage ? 'uploading' : ''}`}
-                    onClick={() => !isUploadingImage && fileInputRef.current && fileInputRef.current.click()}
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      setIsDragging(true);
-                    }}
-                    onDragLeave={() => setIsDragging(false)}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      setIsDragging(false);
-                      const file = e.dataTransfer.files?.[0];
-                      if (file) handleSingleFileUpload(file);
-                    }}
-                  >
-                    {isUploadingImage ? (
-                      <div className="admin-b2b-upload-content">
-                        <Loader2 size={26} className="admin-b2b-spin" style={{ color: 'var(--teal)' }} />
-                        <strong>Uploading to Cloudinary...</strong>
-                        <small>Generating CDN link</small>
-                      </div>
-                    ) : (
-                      <div className="admin-b2b-upload-content">
-                        <div className="admin-b2b-upload-icon-circle">
-                          <UploadCloud size={22} style={{ color: 'var(--teal)' }} />
-                        </div>
-                        <strong>Click to upload product image</strong>
-                        <small>or drag &amp; drop file here (JPG, PNG, WEBP up to 10MB)</small>
-                        <span className="admin-b2b-upload-btn-chip">Choose File</span>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif"
-                  style={{ display: 'none' }}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) handleSingleFileUpload(file);
-                  }}
-                  disabled={isUploadingImage}
+                <MultiImageUploader
+                  images={images}
+                  onUploadFiles={(files) =>
+                    uploadMultipleFiles(files, setImages, setIsUploadingImage, setUploadError, fileInputRef)
+                  }
+                  onRemove={(idx) => removeImageAt(idx, images, setImages)}
+                  onMove={(from, to) => moveImageAt(from, to, setImages)}
+                  isUploading={isUploadingImage}
+                  uploadError={uploadError}
+                  isDragging={isDragging}
+                  setIsDragging={setIsDragging}
+                  fileInputRef={fileInputRef}
+                  showManualUrl={showManualUrl}
+                  setShowManualUrl={setShowManualUrl}
+                  manualUrlInput={manualUrlInput}
+                  setManualUrlInput={setManualUrlInput}
+                  onAddManualUrl={() =>
+                    addManualImageUrl(manualUrlInput, setManualUrlInput, setImages, setUploadError)
+                  }
                 />
-
-                {uploadError && (
-                  <div className="admin-b2b-upload-error">
-                    <AlertCircle size={14} />
-                    <span>{uploadError}</span>
-                  </div>
-                )}
-
-                <div className="admin-b2b-manual-toggle">
-                  <button
-                    type="button"
-                    className="admin-b2b-link-toggle"
-                    onClick={() => setShowManualUrl(!showManualUrl)}
-                  >
-                    {showManualUrl ? '− Hide direct image URL input' : '+ Or paste direct image URL'}
-                  </button>
-                  {showManualUrl && (
-                    <input
-                      type="text"
-                      className="admin-b2b-input manual-url-input"
-                      placeholder="https://... or /new-images/..."
-                      value={imageUrl}
-                      onChange={(e) => setImageUrl(e.target.value)}
-                    />
-                  )}
-                </div>
               </div>
 
               <div className="admin-b2b-actions">
@@ -869,7 +925,7 @@ export default function AdminB2BPage({ onNavigateHome, onNavigateB2BPortal }) {
           <div className="admin-b2b-card">
             <div className="admin-b2b-card-header">
               <h2>Active Wholesale Catalog Items ({b2bProducts.length})</h2>
-              <p>Products live in the Wholesale Store (`/b2b`). Manage variable rates, stock, or remove items.</p>
+              <p>Manage wholesale product photos, Pack Options, package prices, and per-pack delivery charges.</p>
             </div>
 
             {isLoadingProducts ? (
@@ -885,37 +941,37 @@ export default function AdminB2BPage({ onNavigateHome, onNavigateB2BPortal }) {
                     <tr>
                       <th>Product</th>
                       <th>Category</th>
-                      <th>Variable Rates</th>
-                      <th>MOQ</th>
-                      <th>Stock</th>
+                      <th>Pack Options &amp; Delivery</th>
+                      <th>Pack Stock</th>
                       <th>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
                     {b2bProducts.map((p) => {
-                      const img =
-                        (p.images && p.images[0]) ||
-                        p.image ||
-                        '/new-images/product-placeholder.jpg';
-                      const unitRate =
-                        p.price != null
-                          ? p.price
-                          : p.tierPricing?.[0]?.unitPrice || 0;
+                      const imgs = Array.isArray(p.images) && p.images.length > 0 ? p.images : p.image ? [p.image] : [];
+                      const primaryImg = imgs[0] || '/new-images/product-placeholder.jpg';
+                      const packs = resolveProductPackOptions(p);
+                      const totalPackStock = packs.reduce((sum, pk) => sum + (Number(pk.stock) || 0), 0);
 
                       return (
                         <tr key={p.id || p._id}>
                           <td className="product-col">
-                            <img
-                              src={img}
-                              alt={p.name}
-                              className="table-thumb"
-                              onError={(e) => {
-                                e.currentTarget.src = '/new-images/product-placeholder.jpg';
-                              }}
-                            />
+                            <div className="thumb-wrap-admin">
+                              <img
+                                src={primaryImg}
+                                alt={p.name}
+                                className="table-thumb"
+                                onError={(e) => {
+                                  e.currentTarget.src = '/new-images/product-placeholder.jpg';
+                                }}
+                              />
+                              {imgs.length > 1 && (
+                                <span className="thumb-count-badge">+{imgs.length - 1}</span>
+                              )}
+                            </div>
                             <div>
                               <strong>{p.name}</strong>
-                              <small>{p.slug}</small>
+                              <small>/b2b/{p.slug}</small>
                             </div>
                           </td>
                           <td>
@@ -923,31 +979,35 @@ export default function AdminB2BPage({ onNavigateHome, onNavigateB2BPortal }) {
                           </td>
                           <td>
                             <div className="admin-rates-list">
-                              {p.tierPricing && p.tierPricing.length > 0 ? (
-                                p.tierPricing.map((t, idx) => (
-                                  <span key={idx} className="admin-rate-chip">
-                                    {t.maxQty ? `${t.minQty}–${t.maxQty}` : `${t.minQty}+`}:{' '}
-                                    <strong>₹{t.unitPrice}</strong>
-                                  </span>
-                                ))
-                              ) : (
-                                <strong>₹{unitRate.toLocaleString('en-IN')}</strong>
-                              )}
+                              {packs.map((pk, idx) => (
+                                <span key={pk._id || idx} className="admin-rate-chip">
+                                  {pk.label} ({pk.packQuantity} pcs):{' '}
+                                  <strong>₹{Number(pk.packPrice).toLocaleString('en-IN')}</strong>
+                                  {' · '}
+                                  {pk.deliveryCharge > 0 ? `+₹${pk.deliveryCharge} del` : 'Free del'}
+                                </span>
+                              ))}
                             </div>
                           </td>
                           <td>
-                            <strong>{p.moq || 25} units</strong>
-                          </td>
-                          <td>
-                            <span>{p.stock || 500} units</span>
+                            <span>{totalPackStock} packs</span>
                           </td>
                           <td>
                             <div className="table-actions-cell">
+                              <a
+                                href={`/b2b/${encodeURIComponent(p.slug || p._id)}`}
+                                className="admin-edit-btn"
+                                title="Open B2B Product Page"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                <ExternalLink size={14} />
+                              </a>
                               <button
                                 type="button"
                                 className="admin-edit-btn"
                                 onClick={() => handleOpenEditModal(p)}
-                                title="Edit Product & Prices"
+                                title="Edit Product, Packs & Images"
                               >
                                 <Pencil size={15} />
                               </button>
@@ -971,7 +1031,7 @@ export default function AdminB2BPage({ onNavigateHome, onNavigateB2BPortal }) {
           </div>
         )}
 
-        {/* ════ EDIT WHOLESALE PRODUCT MODAL (Portaled to document.body) ════ */}
+        {/* ════ EDIT WHOLESALE PRODUCT MODAL ════ */}
         {editingProduct && createPortal(
           <div className="admin-b2b-modal-overlay" onClick={() => setEditingProduct(null)} role="presentation">
             <div
@@ -981,13 +1041,12 @@ export default function AdminB2BPage({ onNavigateHome, onNavigateB2BPortal }) {
               aria-labelledby="b2b-modal-edit-title"
               onClick={(e) => e.stopPropagation()}
             >
-              {/* ── Luxury Header ── */}
               <div className="admin-b2b-modal-header">
                 <div className="admin-b2b-modal-header-left">
                   <div className="admin-b2b-modal-thumb">
-                    {editImageUrl ? (
+                    {editImages[0] ? (
                       <img
-                        src={editImageUrl}
+                        src={editImages[0]}
                         alt={editName || 'Wholesale Product'}
                         onError={(e) => {
                           e.currentTarget.src = '/new-images/product-placeholder.jpg';
@@ -1004,25 +1063,21 @@ export default function AdminB2BPage({ onNavigateHome, onNavigateB2BPortal }) {
                       <span className="admin-b2b-modal-tag">WHOLESALE HUB</span>
                       <span className="admin-b2b-modal-cat-chip">{editCategory}</span>
                       <span className="admin-b2b-modal-moq-chip">
-                        MOQ: {editPriceEntries[0]?.minQty || 25} units
+                        {editPackEntries.length} Pack Option{editPackEntries.length !== 1 ? 's' : ''}
                       </span>
                       <span className="admin-b2b-modal-stock-chip">
-                        ● {editStock} Units in Stock
+                        {editImages.length} Photo{editImages.length !== 1 ? 's' : ''}
                       </span>
                     </div>
                     <h2 id="b2b-modal-edit-title" className="admin-b2b-modal-title">
-                      {editName ? editName : 'Edit Wholesale Product'}
+                      {editName || 'Edit Wholesale Product'}
                     </h2>
                     <div className="admin-b2b-modal-subtitle">
                       <span>Wholesale Catalog</span>
-                      {editingProduct && (
-                        <>
-                          <span className="meta-sep">•</span>
-                          <span className="modal-id-text">
-                            ID: {String(editingProduct._id || editingProduct.id).slice(-6)}
-                          </span>
-                        </>
-                      )}
+                      <span className="meta-sep">•</span>
+                      <span className="modal-id-text">
+                        ID: {String(editingProduct._id || editingProduct.id).slice(-6)}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -1040,49 +1095,28 @@ export default function AdminB2BPage({ onNavigateHome, onNavigateB2BPortal }) {
                 </div>
               </div>
 
-              {/* ── Quick Anchor Nav Bar (Sticky Single-Page Navigation) ── */}
               <div className="admin-b2b-modal-quicknav">
                 <span className="quicknav-label">Jump to:</span>
                 <div className="quicknav-links">
-                  <button
-                    type="button"
-                    className="quicknav-btn"
-                    onClick={() => scrollToEditSection('b2b-sec-general')}
-                  >
+                  <button type="button" className="quicknav-btn" onClick={() => scrollToEditSection('b2b-sec-general')}>
                     <Package size={13} />
                     <span>General Info</span>
                   </button>
-
-                  <button
-                    type="button"
-                    className="quicknav-btn"
-                    onClick={() => scrollToEditSection('b2b-sec-pricing')}
-                  >
-                    <DollarSign size={13} />
-                    <span>Volume Tier Pricing ({editPriceEntries.length})</span>
+                  <button type="button" className="quicknav-btn" onClick={() => scrollToEditSection('b2b-sec-pricing')}>
+                    <Truck size={13} />
+                    <span>Pack Options ({editPackEntries.length})</span>
                   </button>
-
-                  <button
-                    type="button"
-                    className="quicknav-btn"
-                    onClick={() => scrollToEditSection('b2b-sec-specs')}
-                  >
+                  <button type="button" className="quicknav-btn" onClick={() => scrollToEditSection('b2b-sec-specs')}>
                     <Layers size={13} />
-                    <span>Specifications &amp; Stock</span>
+                    <span>Specifications</span>
                   </button>
-
-                  <button
-                    type="button"
-                    className="quicknav-btn"
-                    onClick={() => scrollToEditSection('b2b-sec-media')}
-                  >
+                  <button type="button" className="quicknav-btn" onClick={() => scrollToEditSection('b2b-sec-media')}>
                     <ImageIcon size={13} />
-                    <span>Product Photograph</span>
+                    <span>Photos ({editImages.length})</span>
                   </button>
                 </div>
               </div>
 
-              {/* ── Modal Body Content (All sections rendered continuously on ONE page) ── */}
               <div className="admin-b2b-modal-body">
                 {editUploadError && (
                   <div className="admin-modal-alert-error" role="alert">
@@ -1090,25 +1124,20 @@ export default function AdminB2BPage({ onNavigateHome, onNavigateB2BPortal }) {
                     <div className="alert-text">
                       <strong>Attention:</strong> {editUploadError}
                     </div>
-                    <button
-                      type="button"
-                      className="alert-dismiss"
-                      onClick={() => setEditUploadError(null)}
-                    >
+                    <button type="button" className="alert-dismiss" onClick={() => setEditUploadError(null)}>
                       ✕
                     </button>
                   </div>
                 )}
 
                 <form id="admin-b2b-edit-form" onSubmit={handleSaveEditProduct} className="admin-single-page-form">
-                  {/* ════════ SECTION 1: GENERAL INFO ════════ */}
                   <div id="b2b-sec-general" className="admin-pane-card">
                     <div className="card-section-header">
                       <div className="section-title-wrap">
                         <Sparkles size={16} className="text-gold" />
-                        <h4>Wholesale Product Overview &amp; Categorization</h4>
+                        <h4>Wholesale Product Overview</h4>
                       </div>
-                      <span className="card-hint">Essential catalog details for B2B wholesale buyers</span>
+                      <span className="card-hint">Essential catalog details for B2B buyers</span>
                     </div>
 
                     <div className="admin-modal-grid-2">
@@ -1120,7 +1149,6 @@ export default function AdminB2BPage({ onNavigateHome, onNavigateB2BPortal }) {
                           id="b2b-edit-name"
                           type="text"
                           className="admin-modal-input"
-                          placeholder="e.g. Lord Ganesha Laser-Cut Wooden Frame"
                           value={editName}
                           onChange={(e) => setEditName(e.target.value)}
                           required
@@ -1150,7 +1178,7 @@ export default function AdminB2BPage({ onNavigateHome, onNavigateB2BPortal }) {
                     <div className="admin-form-group full-width" style={{ marginTop: '16px' }}>
                       <div className="label-with-counter">
                         <label htmlFor="b2b-edit-desc">
-                          Description &amp; Craftsmanship <span className="required">*</span>
+                          Description &amp; Specifications <span className="required">*</span>
                         </label>
                         <span className="char-counter">{editDescription.length} chars</span>
                       </div>
@@ -1158,7 +1186,6 @@ export default function AdminB2BPage({ onNavigateHome, onNavigateB2BPortal }) {
                         id="b2b-edit-desc"
                         rows={3}
                         className="admin-modal-textarea"
-                        placeholder="Describe specifications, finish, bulk packaging, and customization possibilities..."
                         value={editDescription}
                         onChange={(e) => setEditDescription(e.target.value)}
                         required
@@ -1166,113 +1193,36 @@ export default function AdminB2BPage({ onNavigateHome, onNavigateB2BPortal }) {
                     </div>
                   </div>
 
-                  {/* ════════ SECTION 2: VOLUME PRICING TIERS & MOQ ════════ */}
                   <div id="b2b-sec-pricing" className="admin-pane-card">
                     <div className="card-section-header">
                       <div className="section-title-wrap">
-                        <DollarSign size={16} className="text-gold" />
-                        <h4>Variable Volume Pricing &amp; MOQ Tiers</h4>
+                        <Truck size={16} className="text-gold" />
+                        <h4>Pack Options (Amount, Price &amp; Delivery)</h4>
                       </div>
                       <span className="card-hint">
-                        First entry sets Minimum Order Quantity (MOQ). Add tiers for volume discounts.
+                        Set predetermined quantities, package prices, and per-pack delivery charges.
                       </span>
                     </div>
 
-                    <div className="b2b-tier-pricing-wrap">
-                      <div className="admin-price-entries-list">
-                        {editPriceEntries.map((entry, idx) => (
-                          <div key={idx} className="admin-price-entry-row">
-                            <div className="entry-col">
-                              <label>
-                                Min Qty * {idx === 0 && <span className="moq-indicator">(MOQ)</span>}
-                              </label>
-                              <input
-                                type="number"
-                                min="1"
-                                className="admin-modal-input"
-                                value={entry.minQty}
-                                onChange={(e) => handleUpdateEditPriceEntry(idx, 'minQty', e.target.value)}
-                                placeholder="e.g. 25"
-                                required
-                              />
-                            </div>
-                            <div className="entry-col">
-                              <label>Max Qty (blank for "+")</label>
-                              <input
-                                type="number"
-                                className="admin-modal-input"
-                                value={entry.maxQty}
-                                onChange={(e) => handleUpdateEditPriceEntry(idx, 'maxQty', e.target.value)}
-                                placeholder="e.g. 49"
-                              />
-                            </div>
-                            <div className="entry-col">
-                              <label>Unit Price (₹) *</label>
-                              <div className="input-currency-wrap">
-                                <span className="currency-prefix">₹</span>
-                                <input
-                                  type="number"
-                                  min="1"
-                                  className="admin-modal-input with-prefix"
-                                  value={entry.unitPrice}
-                                  onChange={(e) => handleUpdateEditPriceEntry(idx, 'unitPrice', e.target.value)}
-                                  placeholder="e.g. 450"
-                                  required
-                                />
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              className="entry-del-btn"
-                              onClick={() => handleRemoveEditPriceEntry(idx)}
-                              disabled={editPriceEntries.length <= 1}
-                              title="Remove volume price tier"
-                            >
-                              <Trash2 size={16} />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-
-                      <div className="add-tier-action-row">
-                        <button
-                          type="button"
-                          className="admin-btn-secondary"
-                          onClick={handleAddEditPriceEntry}
-                        >
-                          <Plus size={14} /> + Add Another Price Tier
-                        </button>
-                      </div>
-                    </div>
+                    <PackOptionsEditor
+                      entries={editPackEntries}
+                      onAdd={() => addPackRow(setEditPackEntries)}
+                      onUpdate={(idx, field, val) => updatePackRow(setEditPackEntries, idx, field, val)}
+                      onRemove={(idx) => removePackRow(setEditPackEntries, idx)}
+                      inputClassName="admin-modal-input"
+                    />
                   </div>
 
-                  {/* ════════ SECTION 3: INVENTORY & SPECIFICATIONS ════════ */}
                   <div id="b2b-sec-specs" className="admin-pane-card">
                     <div className="card-section-header">
                       <div className="section-title-wrap">
                         <Layers size={16} className="text-gold" />
-                        <h4>Inventory &amp; Technical Specifications</h4>
+                        <h4>Technical Specifications</h4>
                       </div>
-                      <span className="card-hint">Stock levels and material details</span>
+                      <span className="card-hint">Dimensions and materials shown on the B2B product page</span>
                     </div>
 
-                    <div className="admin-modal-grid-3">
-                      <div className="admin-form-group">
-                        <label htmlFor="b2b-edit-stock">
-                          Available Stock (Units) <span className="required">*</span>
-                        </label>
-                        <input
-                          id="b2b-edit-stock"
-                          type="number"
-                          min="0"
-                          className="admin-modal-input"
-                          value={editStock}
-                          onChange={(e) => setEditStock(e.target.value)}
-                          placeholder="e.g. 500"
-                          required
-                        />
-                      </div>
-
+                    <div className="admin-modal-grid-2">
                       <div className="admin-form-group">
                         <label htmlFor="b2b-edit-dims">Dimensions</label>
                         <input
@@ -1281,7 +1231,7 @@ export default function AdminB2BPage({ onNavigateHome, onNavigateB2BPortal }) {
                           className="admin-modal-input"
                           value={editDimensions}
                           onChange={(e) => setEditDimensions(e.target.value)}
-                          placeholder="e.g. 18x24 inches / Customizable"
+                          placeholder="e.g. 10 x 8 x 4 inches"
                         />
                       </div>
 
@@ -1293,143 +1243,56 @@ export default function AdminB2BPage({ onNavigateHome, onNavigateB2BPortal }) {
                           className="admin-modal-input"
                           value={editMaterial}
                           onChange={(e) => setEditMaterial(e.target.value)}
-                          placeholder="e.g. Solid Pine Wood, Matte Acrylic"
+                          placeholder="e.g. Kraft 3-Ply Corrugated"
                         />
                       </div>
                     </div>
                   </div>
 
-                  {/* ════════ SECTION 4: PRODUCT PHOTOGRAPH & MEDIA ════════ */}
                   <div id="b2b-sec-media" className="admin-pane-card">
                     <div className="card-section-header">
                       <div className="section-title-wrap">
                         <ImageIcon size={16} className="text-gold" />
-                        <h4>Wholesale Photograph &amp; Asset</h4>
+                        <h4>Product Photographs ({editImages.length})</h4>
                       </div>
-                      <span className="card-hint">High-resolution catalog preview for corporate clients</span>
+                      <span className="card-hint">Upload multiple images; first image is the primary cover</span>
                     </div>
 
-                    {editImageUrl ? (
-                      <div className="b2b-edit-image-card">
-                        <div className="b2b-edit-image-thumb-wrap">
-                          <img
-                            src={editImageUrl}
-                            alt="Wholesale preview"
-                            className="b2b-edit-image-thumb"
-                            onError={(e) => {
-                              e.currentTarget.src = '/new-images/product-placeholder.jpg';
-                            }}
-                          />
-                        </div>
-                        <div className="b2b-edit-image-info">
-                          <div className="b2b-edit-image-status">
-                            <CheckCircle2 size={16} style={{ color: '#059669' }} />
-                            <strong>Current Wholesale Catalog Image</strong>
-                          </div>
-                          <span className="b2b-edit-image-url" title={editImageUrl}>
-                            {editImageUrl.length > 55 ? `${editImageUrl.slice(0, 52)}...` : editImageUrl}
-                          </span>
-                          <div className="b2b-edit-image-actions">
-                            <button
-                              type="button"
-                              className="admin-btn-secondary"
-                              onClick={() => editFileInputRef.current && editFileInputRef.current.click()}
-                              disabled={isUploadingEditImage}
-                            >
-                              <UploadCloud size={13} /> Upload New Photo
-                            </button>
-                            <button
-                              type="button"
-                              className="admin-modal-btn-danger"
-                              style={{ padding: '6px 12px', fontSize: '12px' }}
-                              onClick={() => {
-                                setEditImageUrl('');
-                                if (editFileInputRef.current) editFileInputRef.current.value = '';
-                              }}
-                            >
-                              <Trash2 size={13} /> Remove Photo
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    ) : (
-                      <div
-                        className={`admin-modal-upload-zone ${isEditDragging ? 'drag-over' : ''} ${isUploadingEditImage ? 'uploading' : ''}`}
-                        onClick={() =>
-                          !isUploadingEditImage && editFileInputRef.current && editFileInputRef.current.click()
-                        }
-                        onDragOver={(e) => {
-                          e.preventDefault();
-                          setIsEditDragging(true);
-                        }}
-                        onDragLeave={(e) => {
-                          e.preventDefault();
-                          setIsEditDragging(false);
-                        }}
-                        onDrop={(e) => {
-                          e.preventDefault();
-                          setIsEditDragging(false);
-                          const file = e.dataTransfer.files?.[0];
-                          if (file) handleEditSingleFileUpload(file);
-                        }}
-                      >
-                        <div className="upload-zone-icon">
-                          {isUploadingEditImage ? (
-                            <Loader2 size={30} className="admin-b2b-spin" />
-                          ) : (
-                            <UploadCloud size={30} />
-                          )}
-                        </div>
-                        <div className="upload-zone-text">
-                          <h5>
-                            {isUploadingEditImage
-                              ? 'Uploading to Cloudinary...'
-                              : 'Upload Wholesale Product Photograph'}
-                          </h5>
-                          <p>Drag and drop image here, or click to browse file</p>
-                          <span className="upload-formats">
-                            Supports PNG, JPG, WEBP up to 10MB • Fast Cloudinary CDN Hosting
-                          </span>
-                        </div>
-                      </div>
-                    )}
-
-                    <input
-                      ref={editFileInputRef}
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp,image/gif"
-                      style={{ display: 'none' }}
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) handleEditSingleFileUpload(file);
-                      }}
-                      disabled={isUploadingEditImage}
+                    <MultiImageUploader
+                      images={editImages}
+                      onUploadFiles={(files) =>
+                        uploadMultipleFiles(
+                          files,
+                          setEditImages,
+                          setIsUploadingEditImage,
+                          setEditUploadError,
+                          editFileInputRef
+                        )
+                      }
+                      onRemove={(idx) => removeImageAt(idx, editImages, setEditImages)}
+                      onMove={(from, to) => moveImageAt(from, to, setEditImages)}
+                      isUploading={isUploadingEditImage}
+                      uploadError={editUploadError}
+                      isDragging={isEditDragging}
+                      setIsDragging={setIsEditDragging}
+                      fileInputRef={editFileInputRef}
+                      showManualUrl={showEditManualUrl}
+                      setShowManualUrl={setShowEditManualUrl}
+                      manualUrlInput={editManualUrlInput}
+                      setManualUrlInput={setEditManualUrlInput}
+                      onAddManualUrl={() =>
+                        addManualImageUrl(
+                          editManualUrlInput,
+                          setEditManualUrlInput,
+                          setEditImages,
+                          setEditUploadError
+                        )
+                      }
                     />
-
-                    <div className="admin-b2b-manual-toggle" style={{ marginTop: '14px' }}>
-                      <button
-                        type="button"
-                        className="admin-b2b-link-toggle"
-                        onClick={() => setShowEditManualUrl(!showEditManualUrl)}
-                      >
-                        {showEditManualUrl ? '− Hide direct image URL input' : '+ Or paste direct image URL'}
-                      </button>
-                      {showEditManualUrl && (
-                        <input
-                          type="text"
-                          className="admin-modal-input"
-                          style={{ marginTop: '8px' }}
-                          placeholder="https://res.cloudinary.com/... or /new-images/..."
-                          value={editImageUrl}
-                          onChange={(e) => setEditImageUrl(e.target.value)}
-                        />
-                      )}
-                    </div>
                   </div>
                 </form>
               </div>
 
-              {/* ── Sticky Luxury Footer ── */}
               <div className="admin-b2b-modal-footer">
                 <div className="admin-b2b-modal-footer-left">
                   <button
@@ -1439,7 +1302,7 @@ export default function AdminB2BPage({ onNavigateHome, onNavigateB2BPortal }) {
                     disabled={isUpdatingProduct}
                   >
                     <Trash2 size={15} />
-                    <span>Delete Wholesale Product</span>
+                    <span>Delete Product</span>
                   </button>
                 </div>
 

@@ -4,16 +4,9 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ShoppingBag, Trash2, Plus, Minus, Lock, ShieldCheck, CreditCard } from 'lucide-react';
 import { useWishlist } from '../context/WishlistContext';
+import { calculateCartTotals, parsePrice } from '../utils/shipping';
 import SeoHead from '../components/SeoHead';
 import './CartPage.css';
-
-// Helper to safely parse numeric price from string formatted prices (e.g., '1,199' -> 1199)
-function parsePrice(price) {
-  if (typeof price === 'number') return price;
-  if (!price) return 0;
-  const cleaned = String(price).replace(/[^0-9.]/g, '');
-  return parseFloat(cleaned) || 0;
-}
 
 export default function CartPage({
   onNavigateHome,
@@ -28,7 +21,7 @@ export default function CartPage({
   const handleProductSelect = onSelectProduct || ((item) => {
     if (!item) return;
     const slug = item.slug || String(item.id || item._id);
-    navigate(`/product/${slug}`);
+    navigate(`${item.isWholesale ? '/b2b' : '/product'}/${slug}`);
   });
 
   const {
@@ -45,21 +38,19 @@ export default function CartPage({
   // Frontend-only Checkout notice state
   const [showCheckoutNotice, setShowCheckoutNotice] = useState(false);
 
-  // Calculations based strictly on actual product data
-  const subtotal = cart.reduce((sum, item) => {
-    const unitPrice = parsePrice(item.price);
-    const qty = item.quantity || 1;
-    return sum + unitPrice * qty;
-  }, 0);
+  // Calculations based strictly on actual product data & pack-specific delivery rules
+  const {
+    subtotal,
+    totalSavings,
+    retailShippingFee,
+    b2bShippingFee,
+    shippingFee,
+    hasRetailItems,
+    hasWholesaleItems,
+    isFreeRetailShipping,
+  } = calculateCartTotals(cart);
 
-  const originalTotal = cart.reduce((sum, item) => {
-    const origPrice = item.originalPrice ? parsePrice(item.originalPrice) : parsePrice(item.price);
-    const qty = item.quantity || 1;
-    return sum + origPrice * qty;
-  }, 0);
-
-  const totalSavings = originalTotal > subtotal ? originalTotal - subtotal : 0;
-  const finalTotal = subtotal;
+  const finalTotal = subtotal + shippingFee;
 
   const handleDecrease = (item) => {
     const currentQty = item.quantity || 1;
@@ -236,9 +227,20 @@ export default function CartPage({
                               {item.name}
                             </h3>
 
-                            {item.variant && (
+                            {(item.selectedVariant?.label || item.variantName || item.variant) && (
                               <div className="cart-item-variant">
-                                Option: <strong>{item.variant}</strong>
+                                {item.isWholesale ? 'Pack: ' : 'Option: '}
+                                <strong>{item.selectedVariant?.label || item.variantName || item.variant}</strong>
+                              </div>
+                            )}
+                            {item.isWholesale && (
+                              <div className="cart-item-variant" style={{ color: '#0f766e' }}>
+                                Pack Delivery:{' '}
+                                <strong>
+                                  {Number(item.deliveryCharge) > 0
+                                    ? `₹${Number(item.deliveryCharge).toLocaleString('en-IN')} / pack`
+                                    : 'Free'}
+                                </strong>
                               </div>
                             )}
 
@@ -340,17 +342,30 @@ export default function CartPage({
                     </div>
                   )}
 
-                  <div className="cart-summary-row">
-                    <span className="cart-summary-label">Shipping</span>
-                    <span className="cart-summary-shipping-note">
-                      Calculated at checkout
-                    </span>
-                  </div>
+                  {hasRetailItems && (
+                    <div className="cart-summary-row">
+                      <span className="cart-summary-label">
+                        {hasWholesaleItems ? 'Retail Shipping' : 'Shipping'}
+                      </span>
+                      <span className="cart-summary-val">
+                        {retailShippingFee === 0 ? 'FREE' : `₹${retailShippingFee.toLocaleString('en-IN')}`}
+                      </span>
+                    </div>
+                  )}
 
-                  {subtotal >= 500 && (
+                  {hasWholesaleItems && (
+                    <div className="cart-summary-row">
+                      <span className="cart-summary-label">B2B Pack Delivery</span>
+                      <span className="cart-summary-val">
+                        {b2bShippingFee === 0 ? 'FREE' : `₹${b2bShippingFee.toLocaleString('en-IN')}`}
+                      </span>
+                    </div>
+                  )}
+
+                  {isFreeRetailShipping && (
                     <div className="cart-free-shipping-badge">
                       <ShieldCheck size={16} />
-                      <span>Eligible for Free Standard Delivery</span>
+                      <span>Eligible for Free Retail Standard Delivery</span>
                     </div>
                   )}
 

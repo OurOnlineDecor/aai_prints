@@ -9,7 +9,7 @@ const tierPricingSchema = new mongoose.Schema(
     },
     maxQty: {
       type: Number,
-      default: null // null indicates "and above" (e.g., 100+)
+      default: null
     },
     unitPrice: {
       type: Number,
@@ -19,6 +19,57 @@ const tierPricingSchema = new mongoose.Schema(
   },
   { _id: false }
 );
+
+const packOptionSchema = new mongoose.Schema(
+  {
+    sku: {
+      type: String,
+      trim: true,
+      default: ''
+    },
+    label: {
+      type: String,
+      trim: true,
+      required: [true, 'Package label is required']
+    },
+    packQuantity: {
+      type: Number,
+      required: [true, 'Package item quantity (amount) is required'],
+      min: [1, 'Package quantity must be at least 1']
+    },
+    packPrice: {
+      type: Number,
+      required: [true, 'Package price is required'],
+      min: [0, 'Package price cannot be negative']
+    },
+    deliveryCharge: {
+      type: Number,
+      required: [true, 'Delivery charge for this package is required'],
+      min: [0, 'Delivery charge cannot be negative'],
+      default: 0
+    },
+    stock: {
+      type: Number,
+      default: 100,
+      min: [0, 'Stock cannot be negative']
+    },
+    inStock: {
+      type: Boolean,
+      default: true
+    }
+  },
+  {
+    _id: true,
+    timestamps: true
+  }
+);
+
+packOptionSchema.pre('save', function () {
+  if (!this.label && this.packQuantity) {
+    this.label = `Pack of ${this.packQuantity}`;
+  }
+  this.inStock = this.stock > 0;
+});
 
 const b2bProductSchema = new mongoose.Schema(
   {
@@ -56,9 +107,14 @@ const b2bProductSchema = new mongoose.Schema(
       default: 'Corporate Gifting',
       index: true
     },
+    // Variant-style predetermined wholesale pack options (amount + package price + delivery charge)
+    packOptions: {
+      type: [packOptionSchema],
+      default: []
+    },
+    // Legacy/summary pricing fields kept synced from packOptions[0] for sorting & compatibility
     price: {
       type: Number,
-      required: [true, 'Wholesale unit price is required'],
       min: [0, 'Price cannot be negative'],
       default: 0
     },
@@ -68,7 +124,6 @@ const b2bProductSchema = new mongoose.Schema(
     },
     moq: {
       type: Number,
-      required: [true, 'Minimum Order Quantity (MOQ) is required'],
       min: [1, 'MOQ must be at least 1'],
       default: 10
     },
@@ -87,7 +142,7 @@ const b2bProductSchema = new mongoose.Schema(
     },
     leadTime: {
       type: String,
-      default: 'Ready to Dispatch',
+      default: 'Dispatches within 2 Business Days',
       trim: true
     },
     customBrandingAvailable: {
@@ -151,26 +206,42 @@ const b2bProductSchema = new mongoose.Schema(
   }
 );
 
-// Virtual for primary image
 b2bProductSchema.virtual('image').get(function () {
-  return (this.images && this.images.length > 0) ? this.images[0] : '';
+  return this.images && this.images.length > 0 ? this.images[0] : '';
 });
 
-// Virtual for starting bulk unit price (lowest tier price or first tier price)
-b2bProductSchema.virtual('startingPrice').get(function () {
-  if (this.tierPricing && this.tierPricing.length > 0) {
-    const prices = this.tierPricing.map((t) => t.unitPrice);
-    return Math.min(...prices);
+b2bProductSchema.virtual('startingPackPrice').get(function () {
+  if (this.packOptions && this.packOptions.length > 0) {
+    return Math.min(...this.packOptions.map((p) => Number(p.packPrice) || 0));
+  }
+  return Number(this.price) || 0;
+});
+
+b2bProductSchema.virtual('startingDeliveryCharge').get(function () {
+  if (this.packOptions && this.packOptions.length > 0) {
+    return Number(this.packOptions[0].deliveryCharge) || 0;
   }
   return 0;
 });
 
-// Virtual for highest tier price (price at MOQ)
+b2bProductSchema.virtual('startingPrice').get(function () {
+  if (this.packOptions && this.packOptions.length > 0) {
+    return Math.min(...this.packOptions.map((p) => Number(p.packPrice) || 0));
+  }
+  if (this.tierPricing && this.tierPricing.length > 0) {
+    return Math.min(...this.tierPricing.map((t) => t.unitPrice));
+  }
+  return Number(this.price) || 0;
+});
+
 b2bProductSchema.virtual('moqPrice').get(function () {
+  if (this.packOptions && this.packOptions.length > 0) {
+    return this.packOptions[0].packPrice;
+  }
   if (this.tierPricing && this.tierPricing.length > 0) {
     return this.tierPricing[0].unitPrice;
   }
-  return 0;
+  return Number(this.price) || 0;
 });
 
 b2bProductSchema.index({ category: 1, isActive: 1, isDeleted: 1 });

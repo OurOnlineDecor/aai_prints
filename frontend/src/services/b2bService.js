@@ -1,4 +1,4 @@
-import { api, apiClient } from './api';
+import { api } from './api';
 
 /**
  * Default B2B Catalog Items

@@ -15,6 +15,7 @@ const WishlistPage = lazy(() => import('./pages/WishlistPage'));
 const CheckoutPage = lazy(() => import('./pages/CheckoutPage'));
 const OrdersPage = lazy(() => import('./pages/OrdersPage'));
 const B2BPortalPage = lazy(() => import('./pages/B2BPortalPage'));
+const B2BProductDetailPage = lazy(() => import('./pages/B2BProductDetailPage'));
 const AdminAddProductPage = lazy(() => import('./pages/AdminAddProductPage'));
 const AdminB2BPage = lazy(() => import('./pages/AdminB2BPage'));
 const AdminReelsPage = lazy(() => import('./pages/AdminReelsPage'));
@@ -68,6 +69,7 @@ export default function App() {
 
                 {/* Wholesale / B2B */}
                 <Route path="b2b" element={<B2BPortalPage />} />
+                <Route path="b2b/:slug" element={<B2BProductDetailPage />} />
 
                 {/* Administrator Studio Views */}
                 <Route

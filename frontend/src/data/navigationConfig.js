@@ -57,6 +57,7 @@ export const CATEGORY_TO_PARENT_NAV = {
   'frames': 'CUSTOMIZATION',
   'wall hanging': 'CUSTOMIZATION',
   'bottle': 'CUSTOMIZATION',
+  'fridge magnet': 'CUSTOMIZATION',
 };
 
 export const CUSTOMIZABLE_CATEGORIES = [
@@ -65,6 +66,7 @@ export const CUSTOMIZABLE_CATEGORIES = [
   'Frames',
   'Wall hanging',
   'Bottle',
+  'Fridge Magnet',
 ];
 
 /**
@@ -104,6 +106,7 @@ export const navLinks = [
       { label: 'Frames', href: '/shop?category=Frames', category: 'Frames' },
       { label: 'Wall hanging', href: '/shop?category=Wall%20hanging', category: 'Wall hanging' },
       { label: 'Bottle', href: '/shop?category=Bottle', category: 'Bottle' },
+      { label: 'Fridge Magnet', href: '/shop?category=Fridge%20Magnet', category: 'Fridge Magnet' },
     ]
   },
   {

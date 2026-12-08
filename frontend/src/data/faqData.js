@@ -42,15 +42,20 @@ export const HOME_FAQS = [
   {
     question: 'Do you accept bulk corporate orders and provide GST invoices?',
     answer:
-      'Yes. Our Wholesale & B2B Portal supports bulk corporate gifting, temple/hotel decor, Corrugated Box, and Fresh Wrap orders starting at an MOQ of 10 units. To receive a GST tax invoice for your bulk order, share your company name and GSTIN with us directly on WhatsApp (+91 70149 45523).',
+      'Yes. Our Wholesale & B2B Portal offers pre-configured Pack Options (starting from 10-unit packs) across corporate gifting, temple/hotel decor, Corrugated Box, and Fresh Wrap. To receive a GST tax invoice for your bulk order, share your company name and GSTIN directly on WhatsApp (+91 70149 45523).',
   },
 ];
 
 export const B2B_FAQS = [
   {
-    question: 'What is the Minimum Order Quantity (MOQ) for wholesale and bulk orders?',
+    question: 'How do predetermined Pack Options and pricing work in the Wholesale Store?',
     answer:
-      'Our factory-direct wholesale MOQ starts at just 10 units per product, with higher volume slabs unlocking lower per-unit pricing across Corporate Gifting, Bulk Wall Art, Corrugated Box, and Fresh Wrap.',
+      'Every B2B listing offers curated Pack Options (such as Pack of 10, Pack of 25, or bulk master packs) configured by our studio. Each Pack Option clearly displays its included unit count, total package price, and the specific delivery charge for that pack.',
+  },
+  {
+    question: 'How is delivery calculated on B2B wholesale orders?',
+    answer:
+      'Unlike retail orders, B2B delivery follows the exact delivery charge assigned to the Pack Option you select on the wholesale product page.',
   },
   {
     question: 'How do I get a GST tax invoice for my B2B or corporate order?',

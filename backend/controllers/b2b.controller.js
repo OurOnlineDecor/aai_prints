@@ -3,6 +3,72 @@ const B2BInquiry = require('../models/b2bInquiry.model');
 const ApiError = require('../utils/apiError.util');
 const ApiResponse = require('../utils/apiResponse.util');
 const slugify = require('../utils/slugify.util');
+const { resolveB2BPackOptions } = require('../utils/shipping.util');
+
+const sanitizePackOptionsInput = (rawOptions = []) => {
+  if (!Array.isArray(rawOptions)) return [];
+  return rawOptions
+    .map((opt) => {
+      const packQuantity = Math.max(1, parseInt(opt.packQuantity ?? opt.amount ?? opt.units ?? opt.minQty, 10) || 1);
+      const packPrice = Math.max(0, Number(opt.packPrice ?? opt.price) || 0);
+      const deliveryCharge = Math.max(0, Number(opt.deliveryCharge) || 0);
+      const stock = opt.stock != null && opt.stock !== '' ? Math.max(0, parseInt(opt.stock, 10) || 0) : 100;
+      const label =
+        opt.label && String(opt.label).trim()
+          ? String(opt.label).trim()
+          : `Pack of ${packQuantity}`;
+
+      const clean = {
+        sku: opt.sku ? String(opt.sku).trim() : '',
+        label,
+        packQuantity,
+        packPrice,
+        deliveryCharge,
+        stock,
+        inStock: stock > 0,
+      };
+      if (opt._id && /^[0-9a-fA-F]{24}$/.test(String(opt._id))) {
+        clean._id = opt._id;
+      }
+      return clean;
+    })
+    .filter((o) => o.packQuantity >= 1 && o.packPrice >= 0);
+};
+
+const normalizeImagesInput = (images, fallbackImage) => {
+  const list = Array.isArray(images)
+    ? images
+    : typeof images === 'string' && images.trim()
+    ? [images]
+    : fallbackImage
+    ? [fallbackImage]
+    : [];
+
+  return list
+    .map((img) => (typeof img === 'string' ? img.trim() : img?.url ? String(img.url).trim() : ''))
+    .filter(Boolean);
+};
+
+const formatB2BProductResponse = (doc) => {
+  const obj = doc && doc.toObject ? doc.toObject() : { ...doc };
+  const packOptions = resolveB2BPackOptions(obj);
+  const firstPack = packOptions[0] || null;
+  const minPackPrice =
+    packOptions.length > 0
+      ? Math.min(...packOptions.map((p) => Number(p.packPrice) || 0))
+      : Number(obj.price) || 0;
+
+  return {
+    ...obj,
+    packOptions,
+    price: firstPack ? firstPack.packPrice : Number(obj.price) || 0,
+    basePrice: firstPack ? firstPack.packPrice : Number(obj.basePrice) || 0,
+    startingPackPrice: minPackPrice,
+    startingDeliveryCharge: firstPack ? firstPack.deliveryCharge : 0,
+    moq: firstPack ? firstPack.packQuantity : Math.max(1, Number(obj.moq) || 10),
+    image: (obj.images && obj.images[0]) || obj.image || '',
+  };
+};
 
 /**
  * @desc    Get all active B2B products with filters & pagination
@@ -41,15 +107,7 @@ const getB2BProducts = async (req, res, next) => {
       B2BProduct.countDocuments(query)
     ]);
 
-    const products = rawProducts.map((p) => {
-      const obj = p.toObject ? p.toObject() : p;
-      const unitPrice = obj.price != null ? obj.price : (obj.tierPricing?.[0]?.unitPrice || 0);
-      return {
-        ...obj,
-        price: unitPrice,
-        basePrice: unitPrice
-      };
-    });
+    const products = rawProducts.map(formatB2BProductResponse);
 
     return ApiResponse.send(
       res,
@@ -82,7 +140,12 @@ const getB2BProductBySlugOrId = async (req, res, next) => {
       return next(new ApiError(404, 'B2B product not found'));
     }
 
-    return ApiResponse.send(res, 200, { product }, 'B2B product retrieved successfully');
+    return ApiResponse.send(
+      res,
+      200,
+      { product: formatB2BProductResponse(product) },
+      'B2B product retrieved successfully'
+    );
   } catch (error) {
     next(error);
   }
@@ -102,50 +165,105 @@ const createB2BProduct = async (req, res, next) => {
       moq,
       price,
       wholesalePrice,
+      packOptions: rawPackOptions,
       specifications,
-      images,
-      stock
+      images: rawImages,
+      image: fallbackImage,
+      stock,
+      customBrandingAvailable,
+      hsnCode,
+      gstRate,
+      leadTime,
     } = req.body;
 
-    const unitPrice = Number(
-      price != null
-        ? price
-        : wholesalePrice != null
-        ? wholesalePrice
-        : req.body.tierPricing?.[0]?.unitPrice || 0
-    );
+    const images = normalizeImagesInput(rawImages, fallbackImage);
+    const packOptions = sanitizePackOptionsInput(rawPackOptions);
 
-    if (!name || !description || !category || (!unitPrice && unitPrice !== 0) || !images || images.length === 0) {
+    if (!name || !description || !category || images.length === 0) {
       return next(
-        new ApiError(400, 'Please provide all required fields: name, description, category, price, and at least one image.')
+        new ApiError(400, 'Please provide name, description, category, and at least one product image.')
       );
     }
 
+    // Fallback to legacy tierPricing / single price if packOptions wasn't sent
+    let resolvedPackOptions = packOptions;
+    if (resolvedPackOptions.length === 0) {
+      const legacyTiers = Array.isArray(req.body.tierPricing) ? req.body.tierPricing : [];
+      if (legacyTiers.length > 0) {
+        resolvedPackOptions = sanitizePackOptionsInput(
+          legacyTiers.map((t) => ({
+            label: `Pack of ${Math.max(1, Number(t.minQty) || 1)}`,
+            packQuantity: Math.max(1, Number(t.minQty) || 1),
+            packPrice: (Math.max(1, Number(t.minQty) || 1)) * (Number(t.unitPrice) || 0),
+            deliveryCharge: Number(t.deliveryCharge) || 0,
+            stock: stock != null ? Number(stock) : 100,
+          }))
+        );
+      } else {
+        const legacyUnits = Math.max(1, Number(moq) || 10);
+        const legacyRate = Number(price ?? wholesalePrice ?? 0);
+        if (legacyRate > 0) {
+          resolvedPackOptions = [
+            {
+              label: `Pack of ${legacyUnits}`,
+              packQuantity: legacyUnits,
+              packPrice: legacyRate,
+              deliveryCharge: Math.max(0, Number(req.body.deliveryCharge) || 0),
+              stock: stock != null ? Number(stock) : 100,
+              inStock: true,
+            },
+          ];
+        }
+      }
+    }
+
+    if (resolvedPackOptions.length === 0) {
+      return next(
+        new ApiError(400, 'Please configure at least one wholesale Pack Option with units, price, and delivery charge.')
+      );
+    }
+
+    const firstPack = resolvedPackOptions[0];
+    const totalPackStock = resolvedPackOptions.reduce((sum, p) => sum + (Number(p.stock) || 0), 0);
+
     let slug = slugify(name);
-    let existing = await B2BProduct.findOne({ slug });
+    const existing = await B2BProduct.findOne({ slug });
     if (existing) {
       slug = `${slug}-${Date.now().toString().slice(-4)}`;
     }
-
-    const minOrderQty = Math.max(1, Number(moq) || 1);
 
     const newProduct = await B2BProduct.create({
       name,
       slug,
       description,
       category,
-      price: unitPrice,
-      basePrice: unitPrice,
-      moq: minOrderQty,
+      packOptions: resolvedPackOptions,
+      price: firstPack.packPrice,
+      basePrice: firstPack.packPrice,
+      moq: firstPack.packQuantity,
       samplePrice: req.body.samplePrice ? Number(req.body.samplePrice) : null,
-      tierPricing: req.body.tierPricing || [{ minQty: minOrderQty, maxQty: null, unitPrice }],
+      tierPricing: resolvedPackOptions.map((p) => ({
+        minQty: p.packQuantity,
+        maxQty: null,
+        unitPrice: p.packQuantity > 0 ? Math.round((p.packPrice / p.packQuantity) * 100) / 100 : p.packPrice,
+      })),
       specifications: specifications || {},
       images,
-      stock: stock ? Number(stock) : 500,
+      stock: stock != null && stock !== '' ? Number(stock) : totalPackStock,
+      inStock: totalPackStock > 0,
+      customBrandingAvailable: Boolean(customBrandingAvailable),
+      hsnCode: hsnCode || '4420',
+      gstRate: gstRate != null ? Number(gstRate) : 12,
+      leadTime: leadTime || 'Dispatches within 2 Business Days',
       isActive: true
     });
 
-    return ApiResponse.send(res, 201, { product: newProduct }, 'Wholesale product created successfully');
+    return ApiResponse.send(
+      res,
+      201,
+      { product: formatB2BProductResponse(newProduct) },
+      'Wholesale product created successfully'
+    );
   } catch (error) {
     next(error);
   }
@@ -162,15 +280,45 @@ const updateB2BProduct = async (req, res, next) => {
     const updates = { ...req.body };
 
     if (updates.name) {
-      updates.slug = slugify(updates.name);
+      let candidateSlug = slugify(updates.name);
+      const conflict = await B2BProduct.findOne({ slug: candidateSlug, _id: { $ne: id } }).lean();
+      if (conflict) {
+        candidateSlug = `${candidateSlug}-${String(id).slice(-4)}`;
+      }
+      updates.slug = candidateSlug;
     }
 
-    if (updates.price != null) {
+    if (updates.images !== undefined) {
+      const normalizedImages = normalizeImagesInput(updates.images, updates.image);
+      if (normalizedImages.length === 0) {
+        return next(new ApiError(400, 'At least one product photo is required'));
+      }
+      updates.images = normalizedImages;
+    }
+
+    if (Array.isArray(updates.packOptions)) {
+      const cleanPacks = sanitizePackOptionsInput(updates.packOptions);
+      if (cleanPacks.length === 0) {
+        return next(new ApiError(400, 'At least one Pack Option is required'));
+      }
+      updates.packOptions = cleanPacks;
+      const firstPack = cleanPacks[0];
+      updates.price = firstPack.packPrice;
+      updates.basePrice = firstPack.packPrice;
+      updates.moq = firstPack.packQuantity;
+      updates.tierPricing = cleanPacks.map((p) => ({
+        minQty: p.packQuantity,
+        maxQty: null,
+        unitPrice: p.packQuantity > 0 ? Math.round((p.packPrice / p.packQuantity) * 100) / 100 : p.packPrice,
+      }));
+      const totalPackStock = cleanPacks.reduce((sum, p) => sum + (Number(p.stock) || 0), 0);
+      if (updates.stock == null) {
+        updates.stock = totalPackStock;
+      }
+      updates.inStock = totalPackStock > 0;
+    } else if (updates.price != null) {
       updates.price = Number(updates.price);
       updates.basePrice = updates.price;
-      if (!updates.tierPricing || updates.tierPricing.length === 0) {
-        updates.tierPricing = [{ minQty: Number(updates.moq) || 1, maxQty: null, unitPrice: updates.price }];
-      }
     }
 
     const product = await B2BProduct.findByIdAndUpdate(id, updates, {
@@ -182,7 +330,12 @@ const updateB2BProduct = async (req, res, next) => {
       return next(new ApiError(404, 'Wholesale product not found'));
     }
 
-    return ApiResponse.send(res, 200, { product }, 'Wholesale product updated successfully');
+    return ApiResponse.send(
+      res,
+      200,
+      { product: formatB2BProductResponse(product) },
+      'Wholesale product updated successfully'
+    );
   } catch (error) {
     next(error);
   }

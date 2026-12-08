@@ -25,6 +25,7 @@ import {
 import { useWishlist } from '../context/WishlistContext';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
+import { calculateCartTotals, parsePrice } from '../utils/shipping';
 import SeoHead from '../components/SeoHead';
 import './CheckoutPage.css';
 
@@ -81,13 +82,8 @@ const INDIAN_STATES = [
   'Puducherry',
 ];
 
-// Helper to safely parse numeric price
-function parsePrice(price) {
-  if (typeof price === 'number') return price;
-  if (!price) return 0;
-  const cleaned = String(price).replace(/[^0-9.]/g, '');
-  return parseFloat(cleaned) || 0;
-}
+// Helper to load Razorpay script
+// (parsePrice imported from ../utils/shipping)
 
 export default function CheckoutPage({
   onNavigateHome,
@@ -102,7 +98,7 @@ export default function CheckoutPage({
   const handleProductSelect = onSelectProduct || ((item) => {
     if (!item) return;
     const slug = item.slug || String(item.id || item._id);
-    navigate(`/product/${slug}`);
+    navigate(`${item.isWholesale ? '/b2b' : '/product'}/${slug}`);
   });
 
   const { cart, cartCount, clearCart } = useWishlist();
@@ -159,14 +155,17 @@ export default function CheckoutPage({
   const [confirmedOrder, setConfirmedOrder] = useState(null);
   const [isCopiedOrderNum, setIsCopiedOrderNum] = useState(false);
 
-  // Subtotal calculation
-  const subtotal = useMemo(() => {
-    return cart.reduce((sum, item) => {
-      const price = parsePrice(item.price);
-      const qty = item.quantity || 1;
-      return sum + price * qty;
-    }, 0);
-  }, [cart]);
+  // Subtotal & Delivery Breakdown (Retail threshold + B2B Pack Option delivery charges)
+  const {
+    subtotal,
+    retailSubtotal,
+    retailShippingFee,
+    b2bShippingFee,
+    shippingFee,
+    hasRetailItems,
+    hasWholesaleItems,
+    amountToFreeShipping,
+  } = useMemo(() => calculateCartTotals(cart), [cart]);
 
   // Discount calculation
   const discount = useMemo(() => {
@@ -191,11 +190,6 @@ export default function CheckoutPage({
       setAppliedCoupon(null);
     }
   }, [subtotal, appliedCoupon]);
-
-  // Shipping fee calculation (Free on orders above ₹499, otherwise ₹49 standard)
-  const shippingFee = useMemo(() => {
-    return subtotal >= 499 ? 0 : 49;
-  }, [subtotal]);
 
   // Final total
   const finalTotal = Math.max(0, subtotal - discount + shippingFee);
@@ -331,6 +325,9 @@ export default function CheckoutPage({
         price: parsePrice(item.price),
         quantity: item.quantity || 1,
         image: item.image,
+        isWholesale: Boolean(item.isWholesale),
+        packQuantity: item.packQuantity || null,
+        deliveryCharge: Number(item.deliveryCharge) || 0,
         variantName: item.selectedVariant?.label || item.variantName || null,
         variantId: item.variantId || item.selectedVariant?.id || null,
       })),
@@ -1128,13 +1125,17 @@ export default function CheckoutPage({
                       <div className="checkout-radio-top">
                         <span className="checkout-radio-name">
                           <Truck size={16} />
-                          <strong>Standard Safe Delivery (5-7 Business Days)</strong>
+                          <strong>
+                            {hasWholesaleItems && !hasRetailItems
+                              ? 'B2B Pack Delivery (Per Chosen Package)'
+                              : 'Standard Safe Delivery (Dispatches in 2 Business Days)'}
+                          </strong>
                         </span>
                         <span className="checkout-radio-price">
-                          {subtotal >= 499 ? (
+                          {shippingFee === 0 ? (
                             <strong className="text-free">FREE</strong>
                           ) : (
-                            '₹49'
+                            `₹${shippingFee.toLocaleString('en-IN')}`
                           )}
                         </span>
                       </div>
@@ -1269,13 +1270,16 @@ export default function CheckoutPage({
 
                       <div className="checkout-item-info">
                         <h4 className="checkout-item-title">{item.name}</h4>
-                        {item.selectedVariant?.label && (
+                        {(item.selectedVariant?.label || item.variantName) && (
                           <span className="checkout-item-variant">
-                            {item.selectedVariant.label}
+                            {item.selectedVariant?.label || item.variantName}
                           </span>
                         )}
                         <span className="checkout-item-unit-price">
                           ₹{unitPrice.toLocaleString('en-IN')} each
+                          {item.isWholesale && (
+                            <> · {Number(item.deliveryCharge) > 0 ? `+₹${item.deliveryCharge}/pack del` : 'Free del'}</>
+                          )}
                         </span>
                       </div>
 
@@ -1352,20 +1356,35 @@ export default function CheckoutPage({
                   </div>
                 )}
 
-                <div className="checkout-breakdown-row">
-                  <span>Shipping &amp; Handling</span>
-                  <span>
-                    {shippingFee === 0 ? (
-                      <strong className="text-free">FREE</strong>
-                    ) : (
-                      `₹${shippingFee}`
-                    )}
-                  </span>
-                </div>
+                {hasRetailItems && (
+                  <div className="checkout-breakdown-row">
+                    <span>{hasWholesaleItems ? 'Retail Shipping' : 'Shipping & Handling'}</span>
+                    <span>
+                      {retailShippingFee === 0 ? (
+                        <strong className="text-free">FREE</strong>
+                      ) : (
+                        `₹${retailShippingFee}`
+                      )}
+                    </span>
+                  </div>
+                )}
 
-                {subtotal < 499 && (
+                {hasWholesaleItems && (
+                  <div className="checkout-breakdown-row">
+                    <span>B2B Pack Delivery</span>
+                    <span>
+                      {b2bShippingFee === 0 ? (
+                        <strong className="text-free">FREE</strong>
+                      ) : (
+                        `₹${b2bShippingFee.toLocaleString('en-IN')}`
+                      )}
+                    </span>
+                  </div>
+                )}
+
+                {hasRetailItems && amountToFreeShipping > 0 && retailSubtotal > 0 && (
                   <p className="checkout-free-shipping-hint">
-                    Add ₹{(499 - subtotal).toLocaleString('en-IN')} more to unlock{' '}
+                    Add ₹{amountToFreeShipping.toLocaleString('en-IN')} more in retail items to unlock{' '}
                     <strong>FREE Standard Shipping</strong>!
                   </p>
                 )}

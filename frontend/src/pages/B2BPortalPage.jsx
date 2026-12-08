@@ -9,16 +9,13 @@ import {
   Phone,
   Mail,
   MessageCircle,
-  Plus,
-  Minus,
-  ShoppingCart,
-  Zap,
+  ArrowRight,
   CheckCircle2,
-  AlertCircle,
   Send,
+  Truck,
 } from 'lucide-react';
 import { fetchB2BProducts, B2B_CATEGORIES } from '../services/b2bService';
-import { useWishlist } from '../context/WishlistContext';
+import { resolveProductPackOptions } from '../utils/shipping';
 import { useAuth } from '../context/AuthContext';
 import SeoHead from '../components/SeoHead';
 import FaqSection from '../components/FaqSection';
@@ -27,139 +24,30 @@ import { B2B_FAQS } from '../data/faqData';
 import './B2BPortalPage.css';
 
 /**
- * Resolves active unit price from product's variable price entries / tiers
+ * Wholesale Catalog Preview Card (Navigates to clean B2B Product Page for Pack Option choice)
  */
-function resolveVariablePricing(product, qty) {
-  const tiers =
-    Array.isArray(product.tierPricing) && product.tierPricing.length > 0
-      ? product.tierPricing
-      : null;
-
-  if (!tiers || tiers.length === 0) {
-    const basePrice = product.price != null ? Number(product.price) : 0;
-    return {
-      activeUnitPrice: basePrice,
-      activeTierIndex: -1,
-      tiers: [],
-    };
-  }
-
-  // Sort tiers ascending by minQty
-  const sorted = [...tiers].sort((a, b) => Number(a.minQty) - Number(b.minQty));
-
-  let activeIndex = 0;
-  let activePrice = Number(sorted[0].unitPrice);
-
-  for (let i = sorted.length - 1; i >= 0; i--) {
-    const t = sorted[i];
-    if (qty >= Number(t.minQty)) {
-      if (t.maxQty == null || t.maxQty === '' || qty <= Number(t.maxQty)) {
-        activePrice = Number(t.unitPrice);
-        activeIndex = i;
-        break;
-      }
-    }
-  }
-
-  return {
-    activeUnitPrice: activePrice,
-    activeTierIndex: activeIndex,
-    tiers: sorted,
-  };
-}
-
-/**
- * Single Wholesale Product Card Component
- * Unrestrictive quantity typing, inline MOQ validation, and variable pricing showcase
- */
-function WholesaleProductCard({ product, onAddToCart, onBuyNow }) {
-  const moq = Math.max(1, Number(product.moq) || 1);
-  const [quantityInput, setQuantityInput] = useState(String(moq));
-  const [moqError, setMoqError] = useState(null);
-  const [added, setAdded] = useState(false);
-
-  // Sync default quantity if product changes
-  useEffect(() => {
-    setQuantityInput(String(moq));
-    setMoqError(null);
-  }, [moq]);
-
-  const numericQty = parseInt(quantityInput, 10);
-  const isInvalid = !quantityInput || isNaN(numericQty) || numericQty <= 0;
-  const isBelowMoq = !isInvalid && numericQty < moq;
-
-  // Resolve variable pricing based on entered quantity
-  const effectiveQty = isInvalid ? moq : numericQty;
-  const { activeUnitPrice, activeTierIndex, tiers } = useMemo(
-    () => resolveVariablePricing(product, effectiveQty),
-    [product, effectiveQty]
-  );
-
-  const primaryImg =
-    (product.images && product.images[0]) ||
-    product.image ||
-    '/new-images/product-placeholder.jpg';
-
-  // Steppers
-  const handleDecrease = () => {
-    const curr = parseInt(quantityInput, 10) || moq;
-    const nextVal = Math.max(1, curr - 1);
-    setQuantityInput(String(nextVal));
-    if (nextVal < moq) {
-      setMoqError(`Minimum order quantity is ${moq} units.`);
-    } else {
-      setMoqError(null);
-    }
-  };
-
-  const handleIncrease = () => {
-    const curr = parseInt(quantityInput, 10) || moq;
-    const nextVal = curr + 1;
-    setQuantityInput(String(nextVal));
-    if (nextVal >= moq) {
-      setMoqError(null);
-    }
-  };
-
-  // Free typing input handler
-  const handleQuantityChange = (e) => {
-    const val = e.target.value;
-    setQuantityInput(val);
-    const n = parseInt(val, 10);
-    if (!val || isNaN(n) || n < moq) {
-      setMoqError(`Minimum order quantity is ${moq} units.`);
-    } else {
-      setMoqError(null);
-    }
-  };
-
-  // Add to Cart
-  const handleAdd = () => {
-    if (isInvalid || numericQty < moq) {
-      setMoqError(`Minimum order quantity is ${moq} units. Please enter ${moq} or more.`);
-      return;
-    }
-    setMoqError(null);
-    onAddToCart(product, numericQty, activeUnitPrice);
-    setAdded(true);
-    setTimeout(() => setAdded(false), 2000);
-  };
-
-  // Buy Now
-  const handleBuy = () => {
-    if (isInvalid || numericQty < moq) {
-      setMoqError(`Minimum order quantity is ${moq} units. Please enter ${moq} or more.`);
-      return;
-    }
-    setMoqError(null);
-    onBuyNow(product, numericQty, activeUnitPrice);
-  };
-
-  const orderTotal = !isInvalid && !isBelowMoq ? numericQty * activeUnitPrice : 0;
+function WholesaleProductCard({ product, onOpenProduct }) {
+  const packOptions = useMemo(() => resolveProductPackOptions(product), [product]);
+  const images =
+    Array.isArray(product.images) && product.images.length > 0
+      ? product.images.filter(Boolean)
+      : product.image
+      ? [product.image]
+      : [];
+  const primaryImg = images[0] || '/new-images/product-placeholder.jpg';
+  const starterPack = packOptions[0] || null;
+  const slugOrId = product.slug || product._id || product.id;
 
   return (
-    <div className="wholesale-card">
-      <div className="wholesale-card-img-wrap">
+    <article className="wholesale-card">
+      <a
+        href={`/b2b/${encodeURIComponent(slugOrId)}`}
+        className="wholesale-card-img-wrap"
+        onClick={(e) => {
+          e.preventDefault();
+          onOpenProduct(product);
+        }}
+      >
         <img
           src={primaryImg}
           alt={product.name}
@@ -169,140 +57,84 @@ function WholesaleProductCard({ product, onAddToCart, onBuyNow }) {
             e.currentTarget.src = '/new-images/product-placeholder.jpg';
           }}
         />
-        <span className="wholesale-moq-pill">MOQ: {moq} Units</span>
-      </div>
+        {starterPack && (
+          <span className="wholesale-moq-pill">
+            From {starterPack.packQuantity} pcs
+          </span>
+        )}
+        {images.length > 1 && (
+          <span className="wholesale-photo-badge">{images.length} photos</span>
+        )}
+      </a>
 
       <div className="wholesale-card-body">
         <span className="wholesale-card-category">{product.category}</span>
-        <h3 className="wholesale-card-title">{product.name}</h3>
+        <h3 className="wholesale-card-title">
+          <a
+            href={`/b2b/${encodeURIComponent(slugOrId)}`}
+            onClick={(e) => {
+              e.preventDefault();
+              onOpenProduct(product);
+            }}
+            style={{ color: 'inherit', textDecoration: 'none' }}
+          >
+            {product.name}
+          </a>
+        </h3>
         <p className="wholesale-card-desc">{product.description}</p>
 
-        {/* Pricing Strip */}
-        <div className="wholesale-price-strip">
-          <div className="wholesale-unit-price">
-            <span className="price-label">Wholesale Rate</span>
-            <span className="price-amount">
-              ₹{activeUnitPrice.toLocaleString('en-IN')}{' '}
-              <small className="price-unit">/ unit</small>
-            </span>
-          </div>
-          <div className="wholesale-stock-status">
-            <span className="stock-dot" />
-            <span>In Stock ({product.stock || 500} units)</span>
-          </div>
-        </div>
-
-        {/* Variable Pricing Showcase */}
-        {tiers && tiers.length > 0 && (
-          <div className="wholesale-tiers-box">
-            <span className="tiers-box-label">Variable Pricing:</span>
-            <div className="tiers-chips-list">
-              {tiers.map((tier, idx) => {
-                const isActive = !isInvalid && !isBelowMoq && idx === activeTierIndex;
-                const rangeLabel = tier.maxQty
-                  ? `${tier.minQty}–${tier.maxQty} pcs`
-                  : `${tier.minQty}+ pcs`;
-
-                return (
-                  <div
-                    key={idx}
-                    className={`tier-chip ${isActive ? 'tier-chip-active' : ''}`}
-                    title={isActive ? 'Active pricing tier for entered quantity' : ''}
-                  >
-                    <span className="tier-chip-range">{rangeLabel}</span>
-                    <strong className="tier-chip-price">
-                      ₹{Number(tier.unitPrice).toLocaleString('en-IN')}
-                      <small>/ea</small>
-                    </strong>
-                    {isActive && <span className="tier-active-pill">Applied</span>}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Simplified Quantity Controls */}
-        <div className="wholesale-qty-box">
-          <div className="wholesale-qty-selector">
-            <label htmlFor={`qty-${product._id || product.id}`} className="qty-label">
-              Quantity:
-            </label>
-            <div className={`qty-stepper ${isBelowMoq ? 'has-error' : ''}`}>
-              <button
-                type="button"
-                className="qty-btn"
-                onClick={handleDecrease}
-                title="Decrease quantity"
-              >
-                <Minus size={13} />
-              </button>
-              <input
-                id={`qty-${product._id || product.id}`}
-                type="number"
-                min="1"
-                className={`qty-input ${isBelowMoq ? 'qty-input-error' : ''}`}
-                value={quantityInput}
-                onChange={handleQuantityChange}
-                placeholder={String(moq)}
-              />
-              <button
-                type="button"
-                className="qty-btn"
-                onClick={handleIncrease}
-                title="Increase quantity"
-              >
-                <Plus size={13} />
-              </button>
-            </div>
-          </div>
-
-          <div className="wholesale-order-calc">
-            {!isInvalid && !isBelowMoq ? (
-              <span>
-                Total: <strong>₹{orderTotal.toLocaleString('en-IN')}</strong>
+        {/* Starting Package Summary */}
+        {starterPack && (
+          <div className="wholesale-price-strip">
+            <div className="wholesale-unit-price">
+              <span className="price-label">Starting Package ({starterPack.label})</span>
+              <span className="price-amount">
+                ₹{Number(starterPack.packPrice).toLocaleString('en-IN')}{' '}
+                <small className="price-unit">/ {starterPack.packQuantity} pcs</small>
               </span>
-            ) : (
-              <span className="calc-paused">Order paused</span>
-            )}
-          </div>
-        </div>
-
-        {/* Inline MOQ Error Message */}
-        {moqError && (
-          <div className="wholesale-moq-error">
-            <AlertCircle size={13} />
-            <span>{moqError}</span>
+            </div>
+            <div className="wholesale-pack-meta">
+              <span>{packOptions.length} Pack Option{packOptions.length !== 1 ? 's' : ''}</span>
+            </div>
           </div>
         )}
 
-        {/* Action Buttons */}
-        <div className="wholesale-actions-row">
-          <button
-            type="button"
-            className={`wholesale-btn wholesale-btn-cart ${added ? 'added' : ''}`}
-            onClick={handleAdd}
-          >
-            {added ? (
-              <>
-                <CheckCircle2 size={16} /> Added to Cart!
-              </>
-            ) : (
-              <>
-                <ShoppingCart size={16} /> Add to Cart
-              </>
-            )}
-          </button>
+        {/* Pack Options Preview Chips (Read-only summary; chosen on product page) */}
+        {packOptions.length > 0 && (
+          <div className="wholesale-tiers-box">
+            <span className="tiers-box-label">Available Pack Options:</span>
+            <div className="tiers-chips-list">
+              {packOptions.slice(0, 3).map((pk, idx) => (
+                <div key={pk._id || idx} className="tier-chip">
+                  <span className="tier-chip-range">
+                    {pk.label} ({pk.packQuantity} pcs)
+                  </span>
+                  <strong className="tier-chip-price">
+                    ₹{Number(pk.packPrice).toLocaleString('en-IN')}
+                  </strong>
+                  <small style={{ color: '#0f766e', fontSize: 10.5, fontWeight: 600 }}>
+                    <Truck size={10} style={{ verticalAlign: 'middle', marginRight: 2 }} />
+                    {pk.deliveryCharge > 0 ? `+₹${pk.deliveryCharge} del` : 'Free del'}
+                  </small>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="wholesale-card-cta-wrap" style={{ marginTop: 'auto', paddingTop: 12 }}>
           <button
             type="button"
             className="wholesale-btn wholesale-btn-buy"
-            onClick={handleBuy}
+            style={{ width: '100%' }}
+            onClick={() => onOpenProduct(product)}
           >
-            <Zap size={15} /> Buy Now
+            <span>View Details &amp; Select Pack</span>
+            <ArrowRight size={15} />
           </button>
         </div>
       </div>
-    </div>
+    </article>
   );
 }
 
@@ -310,26 +142,20 @@ function WholesaleProductCard({ product, onAddToCart, onBuyNow }) {
  * Wholesale Storefront Main Page
  */
 export default function B2BPortalPage({
-  onNavigateHome,
   onNavigateAdminB2B,
-  onNavigateCart,
   isAdmin: propIsAdmin,
 }) {
   const navigate = useNavigate();
-  const handleHome = onNavigateHome || (() => navigate('/'));
   const handleAdminB2B = onNavigateAdminB2B || (() => navigate('/admin/b2b'));
-  const handleCart = onNavigateCart || (() => navigate('/cart'));
 
   const { user, isAuthenticated } = useAuth();
   const isAdmin = propIsAdmin || (isAuthenticated && user?.role === 'admin');
-  const { addToCart, setIsCartOpen } = useWishlist();
 
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Contact Us Modal State
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
   const [contactName, setContactName] = useState('');
   const [contactEmail, setContactEmail] = useState('');
@@ -337,7 +163,6 @@ export default function B2BPortalPage({
   const [contactMessage, setContactMessage] = useState('');
   const [contactSubmitted, setContactSubmitted] = useState(false);
 
-  // Load Wholesale Catalog
   useEffect(() => {
     let isMounted = true;
     setLoading(true);
@@ -352,7 +177,6 @@ export default function B2BPortalPage({
     };
   }, []);
 
-  // Filter products by category and search
   const filteredProducts = useMemo(() => {
     return products.filter((p) => {
       if (selectedCategory !== 'All' && p.category !== selectedCategory) {
@@ -369,47 +193,11 @@ export default function B2BPortalPage({
     });
   }, [products, selectedCategory, searchQuery]);
 
-  // Handle Add to Cart
-  const handleAddToCart = (product, quantity, unitPrice) => {
-    const itemToAdd = {
-      id: product._id || product.id,
-      _id: product._id || product.id,
-      name: product.name,
-      price: unitPrice,
-      basePrice: unitPrice,
-      image:
-        (product.images && product.images[0]) ||
-        product.image ||
-        '/new-images/product-placeholder.jpg',
-      images: product.images || [product.image || '/new-images/product-placeholder.jpg'],
-      isWholesale: true,
-      moq: product.moq,
-    };
-    addToCart(itemToAdd, quantity);
-    setIsCartOpen(true);
+  const handleOpenProduct = (product) => {
+    const slugOrId = product.slug || product._id || product.id;
+    navigate(`/b2b/${encodeURIComponent(slugOrId)}`);
   };
 
-  // Handle Buy Now (add to cart and proceed directly to cart / checkout)
-  const handleBuyNow = (product, quantity, unitPrice) => {
-    const itemToAdd = {
-      id: product._id || product.id,
-      _id: product._id || product.id,
-      name: product.name,
-      price: unitPrice,
-      basePrice: unitPrice,
-      image:
-        (product.images && product.images[0]) ||
-        product.image ||
-        '/new-images/product-placeholder.jpg',
-      images: product.images || [product.image || '/new-images/product-placeholder.jpg'],
-      isWholesale: true,
-      moq: product.moq,
-    };
-    addToCart(itemToAdd, quantity);
-    handleCart();
-  };
-
-  // Submit Contact Us message
   const handleContactSubmit = (e) => {
     e.preventDefault();
     setContactSubmitted(true);
@@ -427,13 +215,13 @@ export default function B2BPortalPage({
     <div className="wholesale-store-page">
       <SeoHead
         title="Wholesale & Bulk Store – Corporate Gifting, Corrugated Box & Fresh Wrap | Aai Prints"
-        description="Factory-direct wholesale & bulk pricing on devotional decor, corporate gifting, corrugated boxes, and fresh wrap packaging with tiered MOQ rates across India."
+        description="Factory-direct wholesale & bulk pack options on devotional decor, corporate gifting, corrugated boxes, and fresh wrap packaging across India."
         canonicalPath="/b2b"
         image={products[0]?.images?.[0] || products[0]?.image || '/new-images/cat-gift-combos.jpg'}
         structuredData={[
           buildCollectionSchema({
             name: 'Wholesale & Bulk Store | Aai Prints',
-            description: 'Factory-direct wholesale catalog with MOQ 10 units and tiered volume rates. Share GST details on WhatsApp.',
+            description: 'Factory-direct wholesale pack options with fixed delivery charges. Share GST details on WhatsApp.',
             path: '/b2b',
             products: filteredProducts.map((p) => ({ ...p, isWholesale: true })),
           }),
@@ -444,14 +232,14 @@ export default function B2BPortalPage({
           buildFaqSchema(B2B_FAQS),
         ]}
       />
-      {/* ── Wholesale Store Header Banner ── */}
+
       <header className="wholesale-hero">
         <div className="wholesale-hero-wrap">
           <div className="wholesale-hero-content">
             <span className="wholesale-pill-badge">WHOLESALE / BULK STORE</span>
             <h1 className="wholesale-hero-title">Factory-Direct Wholesale Store</h1>
             <p className="wholesale-hero-subtitle">
-              Order devotional wall hangings, corporate gifting, corrugated boxes, and fresh wrap at factory wholesale rates. MOQ starts at 10 units with 2-day dispatch, tiered volume discounts, and GST invoicing via WhatsApp (+91 70149 45523).
+              Choose ready-made Pack Options across devotional wall hangings, corporate gifting, corrugated boxes, and fresh wrap — each with transparent package pricing, fixed delivery charges, 2-day dispatch, and GST invoicing via WhatsApp (+91 70149 45523).
             </p>
 
             <div className="wholesale-hero-actions">
@@ -477,7 +265,6 @@ export default function B2BPortalPage({
         </div>
       </header>
 
-      {/* ── Wholesale Catalog Section ── */}
       <section className="wholesale-catalog-section">
         <div className="wholesale-container">
           <div className="wholesale-section-top">
@@ -486,7 +273,6 @@ export default function B2BPortalPage({
               <h2 className="sec-title">Wholesale Products</h2>
             </div>
 
-            {/* Quick Search */}
             <div className="wholesale-search-bar">
               <Search size={16} className="search-icon" />
               <input
@@ -508,7 +294,6 @@ export default function B2BPortalPage({
             </div>
           </div>
 
-          {/* Category Filter Tabs */}
           <div className="wholesale-category-tabs">
             {B2B_CATEGORIES.map((cat) => (
               <button
@@ -528,7 +313,6 @@ export default function B2BPortalPage({
             </span>
           </div>
 
-          {/* Products Grid */}
           {loading ? (
             <div className="wholesale-loading-box">
               <div className="wholesale-spinner" />
@@ -562,8 +346,7 @@ export default function B2BPortalPage({
                 <WholesaleProductCard
                   key={p.id || p._id}
                   product={p}
-                  onAddToCart={handleAddToCart}
-                  onBuyNow={handleBuyNow}
+                  onOpenProduct={handleOpenProduct}
                 />
               ))}
             </div>
@@ -571,17 +354,15 @@ export default function B2BPortalPage({
         </div>
       </section>
 
-      {/* ── Wholesale & B2B FAQs ── */}
       <FaqSection
         sectionId="b2b-faq"
         variant="b2b"
         eyebrow="WHOLESALE & B2B FAQS"
-        title="Bulk Ordering, MOQ & GST Invoicing"
-        subtitle="Minimum Order Quantity of 10 units, 2-day dispatch, 3-day replacement with unboxing video, and WhatsApp GST support."
+        title="Bulk Ordering, Pack Options & GST Invoicing"
+        subtitle="Predetermined package tiers, pack-specific delivery charges, 2-day dispatch, 3-day replacement with unboxing video, and WhatsApp GST support."
         faqs={B2B_FAQS}
       />
 
-      {/* ── Contact Us Modal (Portaled to document.body) ── */}
       {isContactModalOpen && createPortal(
         <div
           className="wholesale-modal-overlay"
@@ -594,7 +375,7 @@ export default function B2BPortalPage({
             <div className="wholesale-modal-header">
               <div>
                 <h3>Contact Wholesale Desk</h3>
-                <p>Have bulk questions or custom requests? Reach our team directly.</p>
+                <p>Have bulk questions or need a GST invoice? Reach our team directly.</p>
               </div>
               <button
                 type="button"
@@ -605,7 +386,6 @@ export default function B2BPortalPage({
               </button>
             </div>
 
-            {/* Direct Contact Channels */}
             <div className="wholesale-contact-channels">
               <a href="tel:+917014945523" className="contact-channel-pill">
                 <Phone size={15} />
@@ -626,7 +406,6 @@ export default function B2BPortalPage({
               </a>
             </div>
 
-            {/* Quick Contact Message Form */}
             {contactSubmitted ? (
               <div className="wholesale-contact-success">
                 <CheckCircle2 size={36} style={{ color: '#059669' }} />

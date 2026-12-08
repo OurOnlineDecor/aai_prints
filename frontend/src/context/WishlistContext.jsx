@@ -94,8 +94,17 @@ export function WishlistProvider({ children }) {
         cartItemId: itemKey,
         backendItemId: item._id,
         variantId: item.variantId,
+        variantName: item.variantName || null,
+        isWholesale: Boolean(item.isWholesale || item.itemModel === 'B2BProduct'),
+        packQuantity: item.packQuantity || null,
+        deliveryCharge: Number(item.deliveryCharge) || 0,
         selectedVariant: item.variantName
-          ? { id: item.variantId, label: item.variantName }
+          ? {
+              id: item.variantId,
+              label: item.variantName,
+              packQuantity: item.packQuantity || null,
+              deliveryCharge: Number(item.deliveryCharge) || 0,
+            }
           : null,
         quantity: item.quantity,
       };
@@ -220,7 +229,7 @@ export function WishlistProvider({ children }) {
   // ── Cart Actions ──
   const addToCart = async (product, quantity = 1, selectedVariant = null) => {
     const qty = typeof quantity === 'number' && quantity > 0 ? quantity : 1;
-    const variantId = selectedVariant?.id || product.variantId || null;
+    const variantId = selectedVariant?.id || selectedVariant?._id || product.variantId || null;
     const itemKey = variantId
       ? `${product.id || product._id}-${variantId}`
       : String(product.id || product._id);
@@ -229,6 +238,10 @@ export function WishlistProvider({ children }) {
       ...product,
       cartItemId: itemKey,
       variantId,
+      variantName: selectedVariant?.label || product.variantName || null,
+      isWholesale: Boolean(product.isWholesale),
+      packQuantity: selectedVariant?.packQuantity ?? product.packQuantity ?? null,
+      deliveryCharge: Number(selectedVariant?.deliveryCharge ?? product.deliveryCharge ?? 0) || 0,
       selectedVariant: selectedVariant || product.selectedVariant || null,
       quantity: qty,
     };
@@ -260,12 +273,22 @@ export function WishlistProvider({ children }) {
         // Attach backendItemId from response if available
         if (res?.data?.cart?.items) {
           const matched = res.data.cart.items.find(
-            (i) => String(i.product._id) === String(product._id || product.id)
+            (i) =>
+              String(i.product._id) === String(product._id || product.id) &&
+              (i.variantId ? String(i.variantId) : null) === (variantId ? String(variantId) : null)
           );
           if (matched) {
             setCart((prev) =>
               prev.map((item) =>
-                item.cartItemId === itemKey ? { ...item, backendItemId: matched._id } : item
+                item.cartItemId === itemKey
+                  ? {
+                      ...item,
+                      backendItemId: matched._id,
+                      deliveryCharge:
+                        matched.deliveryCharge != null ? Number(matched.deliveryCharge) : item.deliveryCharge,
+                      packQuantity: matched.packQuantity ?? item.packQuantity,
+                    }
+                  : item
               )
             );
           }
