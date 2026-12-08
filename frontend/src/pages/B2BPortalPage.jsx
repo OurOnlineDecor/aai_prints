@@ -21,7 +21,9 @@ import { fetchB2BProducts, B2B_CATEGORIES } from '../services/b2bService';
 import { useWishlist } from '../context/WishlistContext';
 import { useAuth } from '../context/AuthContext';
 import SeoHead from '../components/SeoHead';
-import { buildBreadcrumbSchema, buildCollectionSchema } from '../utils/seo';
+import FaqSection from '../components/FaqSection';
+import { buildBreadcrumbSchema, buildCollectionSchema, buildFaqSchema } from '../utils/seo';
+import { B2B_FAQS } from '../data/faqData';
 import './B2BPortalPage.css';
 
 /**
@@ -431,7 +433,7 @@ export default function B2BPortalPage({
         structuredData={[
           buildCollectionSchema({
             name: 'Wholesale & Bulk Store | Aai Prints',
-            description: 'Factory-direct wholesale catalog with MOQ tiered volume rates.',
+            description: 'Factory-direct wholesale catalog with MOQ 10 units and tiered volume rates. Share GST details on WhatsApp.',
             path: '/b2b',
             products: filteredProducts.map((p) => ({ ...p, isWholesale: true })),
           }),
@@ -439,6 +441,7 @@ export default function B2BPortalPage({
             { name: 'Home', path: '/' },
             { name: 'Wholesale / Bulk Store', path: '/b2b' },
           ]),
+          buildFaqSchema(B2B_FAQS),
         ]}
       />
       {/* ── Wholesale Store Header Banner ── */}
@@ -448,7 +451,7 @@ export default function B2BPortalPage({
             <span className="wholesale-pill-badge">WHOLESALE / BULK STORE</span>
             <h1 className="wholesale-hero-title">Factory-Direct Wholesale Store</h1>
             <p className="wholesale-hero-subtitle">
-              Order  devotional wall hangings, brass idols, and home decor at factory wholesale rates. Minimum order quantities with variable volume discounts, secure checkout, and direct delivery.
+              Order devotional wall hangings, corporate gifting, corrugated boxes, and fresh wrap at factory wholesale rates. MOQ starts at 10 units with 2-day dispatch, tiered volume discounts, and GST invoicing via WhatsApp (+91 70149 45523).
             </p>
 
             <div className="wholesale-hero-actions">
@@ -567,6 +570,16 @@ export default function B2BPortalPage({
           )}
         </div>
       </section>
+
+      {/* ── Wholesale & B2B FAQs ── */}
+      <FaqSection
+        sectionId="b2b-faq"
+        variant="b2b"
+        eyebrow="WHOLESALE & B2B FAQS"
+        title="Bulk Ordering, MOQ & GST Invoicing"
+        subtitle="Minimum Order Quantity of 10 units, 2-day dispatch, 3-day replacement with unboxing video, and WhatsApp GST support."
+        faqs={B2B_FAQS}
+      />
 
       {/* ── Contact Us Modal (Portaled to document.body) ── */}
       {isContactModalOpen && createPortal(

@@ -737,7 +737,7 @@ export default function CheckoutPage({
             <div className="success-assurance-strip">
               <span>✦ Real-Time SMS &amp; WhatsApp Updates</span>
               <span>✦ Damage-Free Transit Packaging</span>
-              <span>✦ 7-Day Easy Replacement</span>
+              <span>✦ 3-Day Return (Unboxing Video Required)</span>
             </div>
 
             {/* Action Buttons */}

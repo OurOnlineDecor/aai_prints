@@ -4,7 +4,8 @@ Allow: /shop
 Allow: /product/
 Allow: /custom/
 Allow: /b2b
-
+Allow: /llms.txt
+Allow: /llms-full.txt
 Disallow: /admin/
 Disallow: /cart
 Disallow: /checkout
@@ -13,5 +14,48 @@ Disallow: /my-orders
 Disallow: /wishlist
 Disallow: /api/
 
-# Replace with your live domain or rewrite /sitemap.xml on Vercel to your backend /sitemap.xml
+# Explicit AI Search & Answer Engine Crawlers
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /admin/
+Disallow: /cart
+Disallow: /checkout
+
+User-agent: GPTBot
+Allow: /
+Disallow: /admin/
+Disallow: /cart
+Disallow: /checkout
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /admin/
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /admin/
+Disallow: /cart
+Disallow: /checkout
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /admin/
+Disallow: /cart
+Disallow: /checkout
+
+User-agent: Claude-SearchBot
+Allow: /
+Disallow: /admin/
+Disallow: /cart
+Disallow: /checkout
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /admin/
+
+User-agent: Applebot-Extended
+Allow: /
+Disallow: /admin/
+
 Sitemap: https://aaiprints.com/sitemap.xml
+# LLMs Catalog Reference: https://aaiprints.com/llms.txt

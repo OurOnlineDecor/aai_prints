@@ -11,15 +11,15 @@ const policyContents = {
   },
   'FAQs': {
     title: 'Frequently Asked Questions',
-    body: '• Are backlit frames ready to plug in? Yes, each backlit frame comes with a certified Indian 12V power adapter and warm white ambient LEDs.\n• How are wall arts mounted? All units include pre-fitted heavy-duty wall brackets and tabletop kickstands.\n• Are dashboard idols heat & vibration resistant? Yes, each idol includes automotive-grade heat-resistant 3M tape for bump-free adhesion.',
+    body: '• How quickly do orders dispatch? Standard and wholesale orders dispatch within 2 business days across India.\n• What is your return policy? We offer 3-day returns/replacements after delivery for transit damage or defects — a continuous uncut unboxing video is required.\n• Are backlit frames ready to plug in? Yes, each backlit frame includes warm white ambient LEDs and a certified Indian 12V adapter.\n• Wholesale & GST Invoices: B2B MOQ starts at 10 units. Send your GST details on WhatsApp (+91 70149 45523) for a GST tax invoice.',
   },
   'Shipping Policy': {
     title: 'Shipping & Delivery Policy',
-    body: 'We deliver safely across all serviceable pin codes in India. Every order is encased in 5-ply reinforced protective packaging with inner bubble foam shielding to ensure zero transit shock.\n\n• Free Express Shipping on all orders above ₹500.\n• Standard dispatch within 24-48 business hours.\n• Delivery turnaround: 3-5 business days across metro cities.',
+    body: 'We deliver safely across all serviceable pin codes in India. Every order is encased in 5-ply reinforced protective packaging with inner bubble foam shielding to ensure zero transit shock.\n\n• Dispatch Time: All orders dispatch within 2 business days.\n• Delivery turnaround: 3-5 business days across metro and major Indian cities after dispatch.',
   },
   'Returns & Refunds': {
-    title: 'Transit Guarantee & Replacements',
-    body: 'We stand 100% behind the craftsmanship of every art piece. In the rare event of transit damage, we provide an immediate 7-day hassle-free replacement upon sharing unboxing photos or video to ouronlinedecor@aaiprints.com.',
+    title: 'Return & Replacement Policy',
+    body: 'We stand 100% behind every crafted piece.\n\n• 3 Days Return After Delivery: Eligible within 3 days of delivery for transit damage, defective units, or incorrect items.\n• Mandatory Unboxing Video: A continuous, uncut unboxing video showing the sealed package is required to verify and approve return/replacement claims.\n• Share your order ID and unboxing video on WhatsApp (+91 70149 45523) or email ouronlinedecor@aaiprints.com.',
   },
   'Privacy Policy': {
     title: 'Privacy Policy',

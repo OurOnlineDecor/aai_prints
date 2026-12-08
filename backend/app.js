@@ -11,7 +11,7 @@ const { globalLimiter } = require('./middlewares/rateLimit.middleware');
 const mongoSanitizer = require('./middlewares/mongoSanitize.middleware');
 const ApiError = require('./utils/apiError.util');
 const { getRazorpayInstance, verifyPaymentSignature } = require('./utils/razorpay.util');
-const { getSitemapXml } = require('./controllers/seo.controller');
+const { getSitemapXml, getLlmsFullTxt } = require('./controllers/seo.controller');
 
 const app = express();
 
@@ -116,8 +116,9 @@ app.get('/', (req, res) => {
   res.status(200).json({ status: 'healthy', message: 'Aai Prints Backend API is active', version: 'v1' });
 });
 
-// Dynamic XML Sitemap for search engines
+// Dynamic XML Sitemap & LLM Catalog for search and answer engines
 app.get('/sitemap.xml', getSitemapXml);
+app.get('/llms-full.txt', getLlmsFullTxt);
 
 // Standalone Razorpay Standard Checkout Endpoints (API Specification & Test Harness Compatibility)
 app.post('/api/create-order', async (req, res) => {

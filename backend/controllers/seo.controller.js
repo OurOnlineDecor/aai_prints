@@ -1,5 +1,6 @@
 const Product = require('../models/product.model');
 const CustomProduct = require('../models/customProduct.model');
+const B2BProduct = require('../models/b2bProduct.model');
 const Category = require('../models/category.model');
 
 const escapeXml = (str) =>
@@ -175,6 +176,139 @@ const getSitemapXml = async (req, res, next) => {
   }
 };
 
+// @desc    Generate machine-readable Markdown catalog & store guide for AI / LLM answer engines
+// @route   GET /llms-full.txt  &  GET /api/v1/seo/llms-full.txt
+// @access  Public
+const getLlmsFullTxt = async (req, res, next) => {
+  try {
+    const baseUrl = resolveBaseUrl(req);
+
+    const [products, customProducts, b2bProducts, categories] = await Promise.all([
+      Product.find({ isActive: true, isDeleted: false })
+        .select('name slug description basePrice originalPrice inStock dispatchTimeInfo subcategory tag')
+        .populate('category', 'name')
+        .sort({ isTrending: -1, updatedAt: -1 })
+        .limit(120)
+        .lean(),
+      CustomProduct.find({ isActive: true, isDeleted: false })
+        .select('name slug description requirements category price')
+        .sort({ order: 1, updatedAt: -1 })
+        .limit(60)
+        .lean(),
+      B2BProduct.find({ isActive: true, isDeleted: false })
+        .select('name slug description category price basePrice moq tierPricing customBrandingAvailable leadTime')
+        .sort({ updatedAt: -1 })
+        .limit(60)
+        .lean(),
+      Category.find({ isActive: true })
+        .select('name isCustomizable isBulk description')
+        .sort({ order: 1, name: 1 })
+        .lean(),
+    ]);
+
+    const storefrontCategories = categories.filter((c) => !c.isBulk && !c.isCustomizable);
+    const customCategories = categories.filter((c) => c.isCustomizable);
+    const bulkCategories = categories.filter((c) => c.isBulk);
+
+    const lines = [
+      '# Aai Prints (OurOnlineDecor) — Complete Store & Catalog Reference',
+      '',
+      '> Official AI & Answer Engine reference for Aai Prints (OurOnlineDecor), an Indian e-commerce storefront and wholesale manufacturer specializing in devotional wall art, backlit LED frames, car dashboard idols, personalized gifts, and B2B bulk/packaging supplies.',
+      '',
+      `- Website: ${baseUrl}/`,
+      `- Shop All Products: ${baseUrl}/shop`,
+      `- Wholesale / B2B Portal: ${baseUrl}/b2b`,
+      `- Sitemap: ${baseUrl}/sitemap.xml`,
+      '- Contact / WhatsApp Support: +91-7014945523 (https://wa.me/917014945523)',
+      '- Email: ouronlinedecor@aaiprints.com',
+      '- Country & Currency: India (INR / ₹) — Pan-India Delivery',
+      '',
+      '## Key Store Policies (Dispatch, Returns, B2B & GST)',
+      '',
+      '- **Dispatch Time**: Orders dispatch within **2 business days** from order confirmation.',
+      '- **Return & Replacement Policy**: Eligible within **3 days after delivery** for transit damage, defective items, or wrong items received.',
+      '- **Mandatory Verification**: A **continuous, uncut 360-degree unboxing video** from parcel seal opening is strictly required to process any return, replacement, or damage claim.',
+      '- **Wholesale / B2B MOQ**: Minimum Order Quantity starts at **10 units** across bulk & packaging products, with tiered volume pricing.',
+      '- **B2B GST Invoicing**: Buyers requiring a GST tax invoice for B2B or bulk orders can share their company name and GSTIN directly on **WhatsApp (+91 70149 45523)**.',
+      '- **Electrical Specs (Backlit LED Frames)**: Ready-to-plug warm ambient LEDs powered by an included certified 12V Indian power adapter.',
+      '',
+      '## Categories',
+      '',
+      `- **Retail Categories**: ${storefrontCategories.map((c) => c.name).join(', ') || 'Wall Hangings, Backlit LED Frames, Dashboard Idols, Car Hangings, Framed Art, Wall Clocks, Desk Standees'}`,
+      `- **Customizable Categories**: ${customCategories.map((c) => c.name).join(', ') || 'Personalized Gifts & Custom Prints'}`,
+      `- **B2B / Bulk Categories**: ${bulkCategories.map((c) => c.name).join(', ') || 'Corporate Gifting, Hotel & Temple Decor, Bulk Wall Art, Reseller Packs, Custom Brass Crafts, Car Decor Master Packs, Festive Combos, Corrugated Box, Fresh Wrap'}`,
+      '',
+      `## Retail Product Catalog (${products.length} Active Items)`,
+      '',
+    ];
+
+    products.forEach((p) => {
+      const catName = p.category?.name || p.subcategory || 'Home & Devotional Decor';
+      const priceStr = p.basePrice != null ? `₹${Number(p.basePrice).toLocaleString('en-IN')}` : 'See product page';
+      const stockStr = p.inStock ? 'In Stock' : 'Out of Stock';
+      const desc = String(p.description || '').replace(/\s+/g, ' ').trim().slice(0, 220);
+      lines.push(`### ${p.name}`);
+      lines.push(`- URL: ${baseUrl}/product/${encodeURIComponent(p.slug)}`);
+      lines.push(`- Category: ${catName} | Price: ${priceStr} | Availability: ${stockStr}`);
+      lines.push(`- Dispatch: Within 2 business days | Return Policy: 3 days after delivery (unboxing video required)`);
+      if (desc) lines.push(`- Summary: ${desc}`);
+      lines.push('');
+    });
+
+    if (customProducts.length > 0) {
+      lines.push(`## Customizable Products (${customProducts.length} Active Items)`);
+      lines.push('');
+      customProducts.forEach((cp) => {
+        const priceStr = cp.price > 0 ? `₹${Number(cp.price).toLocaleString('en-IN')}` : 'Custom quote via WhatsApp';
+        const desc = String(cp.description || cp.requirements || '').replace(/\s+/g, ' ').trim().slice(0, 220);
+        lines.push(`### ${cp.name}`);
+        lines.push(`- URL: ${baseUrl}/custom/${encodeURIComponent(cp.slug)}`);
+        lines.push(`- Category: ${cp.category} | Price: ${priceStr} | Ordering: Custom personalization via WhatsApp (+91 70149 45523)`);
+        if (desc) lines.push(`- Details: ${desc}`);
+        lines.push('');
+      });
+    }
+
+    if (b2bProducts.length > 0) {
+      lines.push(`## Wholesale & B2B Bulk Catalog (${b2bProducts.length} Active Items)`);
+      lines.push('');
+      b2bProducts.forEach((bp) => {
+        const unitPrice = bp.price || bp.basePrice || (bp.tierPricing?.[0]?.unitPrice ?? 0);
+        const priceStr = unitPrice > 0 ? `₹${Number(unitPrice).toLocaleString('en-IN')}/unit` : 'Tiered bulk pricing';
+        const moq = bp.moq || 10;
+        const desc = String(bp.description || '').replace(/\s+/g, ' ').trim().slice(0, 220);
+        lines.push(`### ${bp.name}`);
+        lines.push(`- URL: ${baseUrl}/b2b`);
+        lines.push(`- Category: ${bp.category} | Starting Rate: ${priceStr} | MOQ: ${moq} units | GST Invoice: Share GSTIN on WhatsApp (+91 70149 45523)`);
+        if (desc) lines.push(`- Details: ${desc}`);
+        lines.push('');
+      });
+    }
+
+    lines.push('## Frequently Asked Questions');
+    lines.push('');
+    lines.push('**Q: How quickly does Aai Prints dispatch orders?**');
+    lines.push('A: All standard and wholesale orders are carefully packed and dispatched within 2 business days across India.');
+    lines.push('');
+    lines.push('**Q: What is the return and replacement policy?**');
+    lines.push('A: We offer a 3-day return/replacement window after delivery for transit damage, manufacturing defects, or wrong items. A continuous, uncut unboxing video showing the sealed parcel is mandatory to approve claims.');
+    lines.push('');
+    lines.push('**Q: What is the Minimum Order Quantity (MOQ) for B2B wholesale orders?**');
+    lines.push('A: B2B wholesale pricing starts at an MOQ of 10 units, covering corporate gifts, devotional bulk decor, Corrugated Box, and Fresh Wrap supplies.');
+    lines.push('');
+    lines.push('**Q: How do B2B customers get a GST tax invoice?**');
+    lines.push('A: After or while placing a bulk order, simply message your company name and GSTIN to our Wholesale Desk on WhatsApp (+91 70149 45523) to receive your GST invoice.');
+    lines.push('');
+
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    return res.status(200).send(lines.join('\n'));
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   getSitemapXml,
+  getLlmsFullTxt,
 };

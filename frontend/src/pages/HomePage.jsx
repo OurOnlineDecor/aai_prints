@@ -9,9 +9,16 @@ import ReelsSection from '../components/ReelsSection';
 import Testimonials from '../components/Testimonials';
 import BrandsTrustSection from '../components/BrandsTrustSection';
 import PromoBanner from '../components/PromoBanner';
+import FaqSection from '../components/FaqSection';
 import { fetchTrendingProducts, getAllProducts } from '../services/productService';
 import SeoHead from '../components/SeoHead';
-import { buildOrganizationSchema, buildWebsiteSchema } from '../utils/seo';
+import {
+  buildOrganizationSchema,
+  buildWebsiteSchema,
+  buildFaqSchema,
+  buildHowToPersonalizeSchema,
+} from '../utils/seo';
+import { HOME_FAQS } from '../data/faqData';
 
 /**
  * Clean, lightweight HomePage component.
@@ -60,7 +67,12 @@ export default function HomePage() {
         description="Shop handcrafted devotional wall hangings, backlit LED frames, car dashboard idols, framed wall art & personalized gifts at Aai Prints (OurOnlineDecor) with pan-India delivery."
         canonicalPath="/"
         image="/new-images/hero-devotional.jpg"
-        structuredData={[buildOrganizationSchema(), buildWebsiteSchema()]}
+        structuredData={[
+          buildOrganizationSchema(),
+          buildWebsiteSchema(),
+          buildHowToPersonalizeSchema(),
+          buildFaqSchema(HOME_FAQS),
+        ]}
       />
       <h1 className="sr-only">
         Aai Prints – Handcrafted Devotional Wall Hangings, Backlit LED Frames, Car Decor Idols &amp; Personalized Gifts
@@ -98,7 +110,10 @@ export default function HomePage() {
       {/* 8. Brands That Trust Us - Client & Institutional Showcase */}
       <BrandsTrustSection />
 
-      {/* 9. Full-Width Promo Strip (Free Shipping + ₹100 OFF) */}
+      {/* 9. Frequently Asked Questions (AEO / GEO Schema-aligned) */}
+      <FaqSection faqs={HOME_FAQS} />
+
+      {/* 10. Full-Width Promo Strip */}
       <PromoBanner onNavigateShop={() => navigate('/shop')} />
     </main>
   );

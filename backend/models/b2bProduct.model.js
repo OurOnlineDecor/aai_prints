@@ -70,7 +70,7 @@ const b2bProductSchema = new mongoose.Schema(
       type: Number,
       required: [true, 'Minimum Order Quantity (MOQ) is required'],
       min: [1, 'MOQ must be at least 1'],
-      default: 25
+      default: 10
     },
     samplePrice: {
       type: Number,

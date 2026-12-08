@@ -1,0 +1,28 @@
+# Aai Prints (OurOnlineDecor)
+
+> Aai Prints (also known as OurOnlineDecor) is an Indian e-commerce storefront and factory-direct supplier specializing in handcrafted devotional wall hangings, illuminated backlit LED frames, car dashboard idols, car hangings, framed wall art, designer wall clocks, desk standees, personalized gifts, and B2B bulk/packaging supplies.
+
+## Core Storefront Pages
+
+- [Home](https://aaiprints.com/): Storefront showcase with trending decor, custom personalization steps, customer reviews, and FAQs.
+- [Shop Catalog](https://aaiprints.com/shop): Filterable retail catalog of devotional art, backlit LED frames, car decor, wall clocks, and custom items.
+- [Wholesale & B2B Store](https://aaiprints.com/b2b): Factory-direct bulk portal with tiered volume discounts (MOQ 10 units), corporate gifting, hotel & temple decor, Corrugated Box, and Fresh Wrap.
+- [Full Live Catalog for AI Crawlers](https://aaiprints.com/llms-full.txt): Live Markdown feed of active retail products, customizable products, wholesale products, pricing, and FAQs.
+- [XML Sitemap](https://aaiprints.com/sitemap.xml): Complete search engine URL & image index.
+
+## Store Policies & Customer Service
+
+- **Dispatch Time**: Within 2 business days across India.
+- **Delivery Coverage**: Pan-India shipping via protective 5-ply packaging.
+- **Return & Replacement Policy**: Eligible within **3 days after delivery** for transit damage, defects, or incorrect items.
+- **Unboxing Video Requirement**: A continuous, uncut unboxing video starting from the sealed package is mandatory for return or replacement claims.
+- **Wholesale / B2B MOQ**: Minimum Order Quantity starts at **10 units** with slab/tier volume discounts.
+- **B2B GST Invoicing**: Share company billing name and GSTIN via **WhatsApp (+91 70149 45523)** to receive a GST tax invoice.
+- **Payments Accepted**: UPI, Credit/Debit Cards, Net Banking, Razorpay.
+
+## Contact
+
+- **Website**: https://aaiprints.com
+- **WhatsApp / Phone**: +91-7014945523
+- **Email**: ouronlinedecor@aaiprints.com
+- **Country / Currency**: India (INR / ₹)

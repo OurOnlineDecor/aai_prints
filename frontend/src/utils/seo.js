@@ -36,6 +36,44 @@ export function truncateDescription(text, maxLen = 158) {
   return `${(lastSpace > 80 ? sliced.slice(0, lastSpace) : sliced).trim()}…`;
 }
 
+export function buildReturnPolicySchema() {
+  return {
+    '@type': 'MerchantReturnPolicy',
+    applicableCountry: 'IN',
+    returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+    merchantReturnDays: 3,
+    returnMethod: 'https://schema.org/ReturnByMail',
+    returnFees: 'https://schema.org/ReturnShippingFees',
+    description:
+      '3 days return or replacement after delivery for transit damage or defects. Continuous uncut unboxing video required.',
+  };
+}
+
+export function buildShippingDetailsSchema() {
+  return {
+    '@type': 'OfferShippingDetails',
+    shippingDestination: {
+      '@type': 'DefinedRegion',
+      addressCountry: 'IN',
+    },
+    deliveryTime: {
+      '@type': 'ShippingDeliveryTime',
+      handlingTime: {
+        '@type': 'QuantitativeValue',
+        minValue: 1,
+        maxValue: 2,
+        unitCode: 'DAY',
+      },
+      transitTime: {
+        '@type': 'QuantitativeValue',
+        minValue: 2,
+        maxValue: 5,
+        unitCode: 'DAY',
+      },
+    },
+  };
+}
+
 export function buildOrganizationSchema(siteUrl = getSiteUrl()) {
   return {
     '@context': 'https://schema.org',
@@ -45,15 +83,32 @@ export function buildOrganizationSchema(siteUrl = getSiteUrl()) {
     url: siteUrl,
     logo: toAbsoluteUrl('/new-images/logo.png'),
     image: toAbsoluteUrl(DEFAULT_IMAGE),
+    description:
+      'Handcrafted devotional wall hangings, backlit LED frames, car dashboard idols, personalized gifts, and B2B bulk packaging supplier with 2-day dispatch across India.',
     telephone: '+91-7014945523',
     email: 'ouronlinedecor@aaiprints.com',
     priceRange: '₹₹',
     currenciesAccepted: 'INR',
     paymentAccepted: 'UPI, Credit Card, Debit Card, Net Banking, Razorpay',
+    areaServed: {
+      '@type': 'Country',
+      name: 'India',
+    },
+    knowsAbout: [
+      'Devotional Wall Hangings',
+      'Backlit LED Frames',
+      'Car Dashboard Idols',
+      'Framed Wall Art',
+      'Personalized Gifts',
+      'Corporate Gifting Wholesale',
+      'Corrugated Box Packaging',
+      'Fresh Wrap Rolls',
+    ],
     address: {
       '@type': 'PostalAddress',
       addressCountry: 'IN',
     },
+    hasMerchantReturnPolicy: buildReturnPolicySchema(),
     contactPoint: {
       '@type': 'ContactPoint',
       telephone: '+91-7014945523',
@@ -148,6 +203,8 @@ export function buildProductSchema(
         ? 'https://schema.org/InStock'
         : 'https://schema.org/OutOfStock',
       itemCondition: 'https://schema.org/NewCondition',
+      shippingDetails: buildShippingDetailsSchema(),
+      hasMerchantReturnPolicy: buildReturnPolicySchema(),
       seller: {
         '@type': 'Organization',
         name: 'Aai Prints (OurOnlineDecor)',
@@ -199,5 +256,55 @@ export function buildCollectionSchema({ name, description, path, products = [] }
       numberOfItems: products.length,
       itemListElement: listItems,
     },
+  };
+}
+
+export function buildFaqSchema(faqs = []) {
+  if (!Array.isArray(faqs) || faqs.length === 0) return null;
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: item.answer,
+      },
+    })),
+  };
+}
+
+export function buildHowToPersonalizeSchema(siteUrl = getSiteUrl()) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'HowTo',
+    name: 'How to order personalized devotional frames and custom gifts at Aai Prints',
+    description:
+      'Customize devotional wall hangings, backlit LED frames, and personalized gifts in three steps with 2-day dispatch across India.',
+    totalTime: 'P2D',
+    step: [
+      {
+        '@type': 'HowToStep',
+        position: 1,
+        name: 'Choose Your Piece',
+        text: 'Select the devotional frame, backlit artwork, or personalized decor item you want to customize.',
+        url: `${siteUrl}/shop?category=Personalized`,
+      },
+      {
+        '@type': 'HowToStep',
+        position: 2,
+        name: 'Add Your Details',
+        text: 'Enter custom names, sacred mantras, or dimensions and share artwork preferences on WhatsApp.',
+        url: `${siteUrl}/shop?category=Personalized`,
+      },
+      {
+        '@type': 'HowToStep',
+        position: 3,
+        name: 'We Craft & Dispatch Within 2 Business Days',
+        text: 'Our studio crafts and packs your piece in protective 5-ply packaging and dispatches within 2 business days across India.',
+        url: `${siteUrl}/orders`,
+      },
+    ],
   };
 }

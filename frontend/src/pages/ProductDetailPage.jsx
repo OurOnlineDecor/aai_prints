@@ -880,7 +880,10 @@ export default function ProductDetailPage({
                     style={{ overflow: 'hidden' }}
                   >
                     <p>
-                      <strong>Dispatch:</strong> Orders are packaged and dispatched within 24 to 48 business hours.
+                      <strong>Dispatch:</strong> Orders are packaged and dispatched within 2 business days.
+                    </p>
+                    <p>
+                      <strong>Return &amp; Replacement:</strong> Eligible within 3 days after delivery for transit damage or defects (continuous uncut unboxing video required).
                     </p>
                     <p>
                       <strong>Protective Packaging:</strong> Items are encased in corner-protected, shock-absorbent packaging to ensure safe transit.
