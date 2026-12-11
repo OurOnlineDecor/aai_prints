@@ -148,7 +148,7 @@ const createCustomProduct = async (req, res, next) => {
       return next(
         new ApiError(
           400,
-          'Please select a valid customizable category (Mugs, Tshirt, Frames, Wall hanging, Bottle, Fridge Magnet).'
+          'Please select a valid customizable category (Mugs, Tshirt, Frames, Wall hanging, Bottle, Fridge Magnet, Acrylic Wedding Favor Tags).'
         )
       );
     }
@@ -207,7 +207,7 @@ const updateCustomProduct = async (req, res, next) => {
         return next(
           new ApiError(
             400,
-            'Please select a valid customizable category (Mugs, Tshirt, Frames, Wall hanging, Bottle, Fridge Magnet).'
+            'Please select a valid customizable category (Mugs, Tshirt, Frames, Wall hanging, Bottle, Fridge Magnet, Acrylic Wedding Favor Tags).'
           )
         );
       }

@@ -10,6 +10,7 @@ import { fetchCustomProducts } from '../services/customProductService';
 import { CUSTOMIZABLE_CATEGORIES } from '../data/navigationConfig';
 import SeoHead from '../components/SeoHead';
 import { buildBreadcrumbSchema, buildCollectionSchema } from '../utils/seo';
+import { getDisplayReviewCount } from '../utils/reviews';
 import './ShopPage.css';
 
 function StarRating({ rating, count }) {
@@ -151,7 +152,7 @@ export default function ShopPage({
       image: (Array.isArray(cp.images) && cp.images[0]) || cp.image || '',
       category: cp.category || cp.categoryRef?.name || 'Personalized',
       rating: cp.rating || 4.9,
-      reviews: cp.reviews || 24,
+      reviews: getDisplayReviewCount(cp),
       isCustomProduct: true,
     }));
   }, [customProducts]);
@@ -1116,7 +1117,7 @@ export default function ShopPage({
                         </h3>
 
                         {p.rating !== undefined && (
-                          <StarRating rating={p.rating} count={p.reviews} />
+                          <StarRating rating={p.rating} count={getDisplayReviewCount(p)} />
                         )}
 
                         <div className="shop-card-price-row">

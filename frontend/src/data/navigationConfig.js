@@ -58,6 +58,7 @@ export const CATEGORY_TO_PARENT_NAV = {
   'wall hanging': 'CUSTOMIZATION',
   'bottle': 'CUSTOMIZATION',
   'fridge magnet': 'CUSTOMIZATION',
+  'acrylic wedding favor tags': 'CUSTOMIZATION',
 };
 
 export const CUSTOMIZABLE_CATEGORIES = [
@@ -67,6 +68,7 @@ export const CUSTOMIZABLE_CATEGORIES = [
   'Wall hanging',
   'Bottle',
   'Fridge Magnet',
+  'Acrylic Wedding Favor Tags',
 ];
 
 /**
@@ -107,6 +109,7 @@ export const navLinks = [
       { label: 'Wall hanging', href: '/shop?category=Wall%20hanging', category: 'Wall hanging' },
       { label: 'Bottle', href: '/shop?category=Bottle', category: 'Bottle' },
       { label: 'Fridge Magnet', href: '/shop?category=Fridge%20Magnet', category: 'Fridge Magnet' },
+      { label: 'Acrylic Wedding Favor Tags', href: '/shop?category=Acrylic%20Wedding%20Favor%20Tags', category: 'Acrylic Wedding Favor Tags' },
     ]
   },
   {

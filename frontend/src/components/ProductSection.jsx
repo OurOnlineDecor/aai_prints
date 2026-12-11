@@ -2,6 +2,7 @@ import { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Heart, ShoppingBag, Star, ArrowRight } from 'lucide-react';
 import { useWishlist } from '../context/WishlistContext';
+import { getDisplayReviewCount } from '../utils/reviews';
 import './ProductSection.css';
 
 function StarRating({ rating = 5.0, count }) {
@@ -200,7 +201,7 @@ export default function ProductSection({
                     </a>
                   </h3>
 
-                  <StarRating rating={p.rating || 4.9} count={p.reviews || 28} />
+                  <StarRating rating={p.rating || 4.9} count={getDisplayReviewCount(p)} />
 
                   <div className="prod-price-row">
                     <div className="price-group">

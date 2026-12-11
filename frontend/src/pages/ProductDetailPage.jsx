@@ -27,6 +27,7 @@ import {
 } from '../services/productService';
 import SeoHead from '../components/SeoHead';
 import { buildBreadcrumbSchema, buildProductSchema } from '../utils/seo';
+import { getDisplayReviewCount } from '../utils/reviews';
 import './ProductDetailPage.css';
 
 // Helper to safely parse numeric price
@@ -554,7 +555,7 @@ export default function ProductDetailPage({
               {/* Rating (rendered only when authentic review data exists) */}
               {product.rating !== undefined && product.rating !== null && (
                 <div className="pdp-rating-row">
-                  <StarRating rating={product.rating} count={product.reviews} />
+                  <StarRating rating={product.rating} count={getDisplayReviewCount(product)} />
                 </div>
               )}
 

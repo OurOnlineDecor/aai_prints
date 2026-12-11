@@ -10,6 +10,7 @@ export const B2B_CATEGORIES = [
   'All',
   'Corrugated Box',
   'Fresh Wrap',
+  'Fridge Magnet',
   'Corporate Gifting',
   'Hotel & Temple Decor',
   'Bulk Wall Art',

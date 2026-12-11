@@ -307,10 +307,21 @@ const seedCategories = async () => {
       {
         name: 'Fridge Magnet',
         slug: 'fridge-magnet',
-        description: 'Custom photo, wooden, and acrylic decorative fridge magnets',
+        description: 'Custom photo, wooden, acrylic, and wholesale bulk fridge magnets',
         image: '/new-images/cat-gift-combos.jpg',
         parentCategory: parentMap['personalized'],
         order: 6,
+        isCustomizable: true,
+        isBulk: true,
+        isActive: true
+      },
+      {
+        name: 'Acrylic Wedding Favor Tags',
+        slug: 'acrylic-wedding-favor-tags',
+        description: 'Custom engraved and printed acrylic wedding favor tags',
+        image: '/new-images/cat-gift-combos.jpg',
+        parentCategory: parentMap['personalized'],
+        order: 7,
         isCustomizable: true,
         isActive: true
       },

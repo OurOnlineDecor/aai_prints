@@ -2276,7 +2276,7 @@ export default function AdminAddProductPage({
                           )}
                         </select>
                         <p className="field-hint">
-                          Loaded from database customizable categories (Mugs, Tshirt, Frames, Wall hanging, Bottle, Fridge Magnet).
+                          Loaded from database customizable categories (Mugs, Tshirt, Frames, Wall hanging, Bottle, Fridge Magnet, Acrylic Wedding Favor Tags).
                         </p>
                       </div>
 
