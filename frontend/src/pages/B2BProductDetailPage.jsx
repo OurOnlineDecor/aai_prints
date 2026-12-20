@@ -17,6 +17,7 @@ import { fetchB2BProduct } from '../services/b2bService';
 import { resolveProductPackOptions } from '../utils/shipping';
 import { useWishlist } from '../context/WishlistContext';
 import SeoHead from '../components/SeoHead';
+import ExpandableDescription from '../components/ExpandableDescription';
 import { buildProductSchema, buildBreadcrumbSchema, truncateDescription } from '../utils/seo';
 import './B2BProductDetailPage.css';
 
@@ -296,7 +297,13 @@ export default function B2BProductDetailPage() {
 
             <h1 className="b2b-pdp-title">{product.name}</h1>
 
-            <p className="b2b-pdp-desc">{product.description}</p>
+            <ExpandableDescription
+              text={product.description}
+              resetKey={product._id || product.id || slug}
+              className="b2b-pdp-desc"
+              wrapperClassName="b2b-pdp-desc-wrap"
+              buttonClassName="b2b-pdp-read-more-btn"
+            />
 
             {/* Quick Specifications Table (if provided) */}
             {(specDims || specMat || product.hsnCode) && (

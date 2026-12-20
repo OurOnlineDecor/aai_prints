@@ -103,7 +103,8 @@ const b2bProductSchema = new mongoose.Schema(
         'Festive Combos',
         'Corrugated Box',
         'Fresh Wrap',
-        'Fridge Magnet'
+        'Fridge Magnet',
+        'MDF Board'
       ],
       default: 'Corporate Gifting',
       index: true

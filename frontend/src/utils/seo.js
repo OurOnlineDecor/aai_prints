@@ -103,6 +103,7 @@ export function buildOrganizationSchema(siteUrl = getSiteUrl()) {
       'Corporate Gifting Wholesale',
       'Corrugated Box Packaging',
       'Fresh Wrap Rolls',
+      'Bulk MDF Boards',
     ],
     address: {
       '@type': 'PostalAddress',

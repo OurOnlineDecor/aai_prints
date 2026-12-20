@@ -42,7 +42,7 @@ export const HOME_FAQS = [
   {
     question: 'Do you accept bulk corporate orders and provide GST invoices?',
     answer:
-      'Yes. Our Wholesale & B2B Portal offers pre-configured Pack Options (starting from 10-unit packs) across corporate gifting, temple/hotel decor, Corrugated Box, and Fresh Wrap. To receive a GST tax invoice for your bulk order, share your company name and GSTIN directly on WhatsApp (+91 70149 45523).',
+      'Yes. Our Wholesale & B2B Portal offers pre-configured Pack Options (starting from 10-unit packs) across corporate gifting, temple/hotel decor, Corrugated Box, Fresh Wrap, Fridge Magnet, and MDF Board. To receive a GST tax invoice for your bulk order, share your company name and GSTIN directly on WhatsApp (+91 70149 45523).',
   },
 ];
 
@@ -73,8 +73,8 @@ export const B2B_FAQS = [
       'Bulk orders are covered by our 3-day return and replacement policy after delivery for transit breakage or shortages. Please record an uncut unboxing video showing the sealed carton and outer shipping label when opening your shipment.',
   },
   {
-    question: 'Do you supply B2B packaging like Corrugated Boxes and Fresh Wrap?',
+    question: 'Do you supply B2B packaging and craft materials like Corrugated Boxes, Fresh Wrap, and MDF Boards?',
     answer:
-      'Yes. Alongside devotional and corporate gift items, we supply wholesale Corrugated Boxes and Fresh Wrap rolls at tiered factory rates with MOQ starting at 10 units and pan-India dispatch.',
+      'Yes. Alongside devotional and corporate gift items, we supply wholesale Corrugated Boxes, Fresh Wrap rolls, Fridge Magnets, and MDF Boards in pre-configured Pack Options with pan-India dispatch.',
   },
 ];

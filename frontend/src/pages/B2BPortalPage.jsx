@@ -214,8 +214,8 @@ export default function B2BPortalPage({
   return (
     <div className="wholesale-store-page">
       <SeoHead
-        title="Wholesale & Bulk Store – Corporate Gifting, Corrugated Box & Fresh Wrap | Aai Prints"
-        description="Factory-direct wholesale & bulk pack options on devotional decor, corporate gifting, corrugated boxes, and fresh wrap packaging across India."
+        title="Wholesale & Bulk Store – Corporate Gifting, Corrugated Box, Fresh Wrap & MDF Board | Aai Prints"
+        description="Factory-direct wholesale & bulk pack options on devotional decor, corporate gifting, corrugated boxes, fresh wrap, fridge magnets, and MDF boards across India."
         canonicalPath="/b2b"
         image={products[0]?.images?.[0] || products[0]?.image || '/new-images/cat-gift-combos.jpg'}
         structuredData={[
@@ -239,7 +239,7 @@ export default function B2BPortalPage({
             <span className="wholesale-pill-badge">WHOLESALE / BULK STORE</span>
             <h1 className="wholesale-hero-title">Factory-Direct Wholesale Store</h1>
             <p className="wholesale-hero-subtitle">
-              Choose ready-made Pack Options across devotional wall hangings, corporate gifting, corrugated boxes, and fresh wrap — each with transparent package pricing, fixed delivery charges, 2-day dispatch, and GST invoicing via WhatsApp (+91 70149 45523).
+              Choose ready-made Pack Options across devotional wall hangings, corporate gifting, corrugated boxes, fresh wrap, fridge magnets, and MDF boards — each with transparent package pricing, fixed delivery charges, 2-day dispatch, and GST invoicing via WhatsApp (+91 70149 45523).
             </p>
 
             <div className="wholesale-hero-actions">

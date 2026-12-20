@@ -26,6 +26,7 @@ import {
   getRelatedProducts
 } from '../services/productService';
 import SeoHead from '../components/SeoHead';
+import ExpandableDescription from '../components/ExpandableDescription';
 import { buildBreadcrumbSchema, buildProductSchema } from '../utils/seo';
 import { getDisplayReviewCount } from '../utils/reviews';
 import './ProductDetailPage.css';
@@ -718,10 +719,16 @@ export default function ProductDetailPage({
               </div>
 
               {/* Description */}
-              <p className="pdp-short-desc">
-                {product.description ||
-                  'Thoughtfully designed by OurOnlineDecor. Perfect for prayer rooms, living rooms, work desks, and car dashboards.'}
-              </p>
+              <ExpandableDescription
+                text={
+                  product.description ||
+                  'Thoughtfully designed by OurOnlineDecor. Perfect for prayer rooms, living rooms, work desks, and car dashboards.'
+                }
+                resetKey={product.id || product._id || slug}
+                className="pdp-short-desc"
+                wrapperClassName="pdp-short-desc-wrap"
+                buttonClassName="pdp-read-more-btn"
+              />
 
               {/* Value Highlights */}
               <div className="pdp-value-points">

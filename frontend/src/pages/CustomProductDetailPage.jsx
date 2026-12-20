@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { buildWhatsAppOrderUrl, fetchCustomProductBySlug } from '../services/customProductService';
 import SeoHead from '../components/SeoHead';
+import ExpandableDescription from '../components/ExpandableDescription';
 import { buildBreadcrumbSchema, buildProductSchema } from '../utils/seo';
 import './CustomProductDetailPage.css';
 
@@ -322,7 +323,12 @@ export default function CustomProductDetailPage({
 
             {/* Optional Short Description */}
             {product.description && (
-              <p className="custom-product-desc">{product.description}</p>
+              <ExpandableDescription
+                text={product.description}
+                resetKey={product._id || product.id || slug}
+                className="custom-product-desc"
+                wrapperClassName="custom-product-desc-wrap"
+              />
             )}
 
             {/* 2. PRODUCT REQUIREMENT (Admin Defined Instructions) */}

@@ -232,12 +232,24 @@
   margin: 0 0 12px;
 }
 
+.b2b-pdp-desc-wrap {
+  margin: 0 0 20px;
+}
+
 .b2b-pdp-desc {
   font-size: 14.5px;
   line-height: 1.7;
   color: #475569;
-  margin: 0 0 20px;
+  margin: 0;
   white-space: pre-line;
+}
+
+.b2b-pdp-read-more-btn {
+  color: #0f766e;
+}
+
+.b2b-pdp-read-more-btn:hover {
+  color: #0f172a;
 }
 
 .b2b-pdp-specs {

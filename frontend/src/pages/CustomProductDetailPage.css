@@ -297,12 +297,17 @@
   border-radius: 4px;
 }
 
+.custom-product-desc-wrap {
+  margin: 0 0 26px;
+}
+
 .custom-product-desc {
   font-family: var(--font-body, 'Montserrat', sans-serif);
   font-size: 14px;
   line-height: 1.65;
   color: #6E6155;
-  margin: 0 0 26px;
+  margin: 0;
+  white-space: pre-line;
 }
 
 /* 2. Product Requirements Card */

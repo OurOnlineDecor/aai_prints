@@ -346,6 +346,16 @@ const seedCategories = async () => {
         order: 2,
         isBulk: true,
         isActive: true
+      },
+      {
+        name: 'MDF Board',
+        slug: 'mdf-board',
+        description: 'Wholesale laser-ready and craft MDF boards in bulk packs',
+        image: '/new-images/cat-gift-combos.jpg',
+        parentCategory: null,
+        order: 3,
+        isBulk: true,
+        isActive: true
       }
     ];
 

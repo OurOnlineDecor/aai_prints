@@ -261,7 +261,7 @@ const getLlmsFullTxt = async (req, res, next) => {
       '',
       `- **Retail Categories**: ${storefrontCategories.map((c) => c.name).join(', ') || 'Wall Hangings, Backlit LED Frames, Dashboard Idols, Car Hangings, Framed Art, Wall Clocks, Desk Standees'}`,
       `- **Customizable Categories**: ${customCategories.map((c) => c.name).join(', ') || 'Personalized Gifts & Custom Prints'}`,
-      `- **B2B / Bulk Categories**: ${bulkCategories.map((c) => c.name).join(', ') || 'Corporate Gifting, Hotel & Temple Decor, Bulk Wall Art, Reseller Packs, Custom Brass Crafts, Car Decor Master Packs, Festive Combos, Corrugated Box, Fresh Wrap'}`,
+      `- **B2B / Bulk Categories**: ${bulkCategories.map((c) => c.name).join(', ') || 'Corporate Gifting, Hotel & Temple Decor, Bulk Wall Art, Reseller Packs, Custom Brass Crafts, Car Decor Master Packs, Festive Combos, Corrugated Box, Fresh Wrap, Fridge Magnet, MDF Board'}`,
       '',
       `## Retail Product Catalog (${products.length} Active Items)`,
       '',
@@ -324,7 +324,7 @@ const getLlmsFullTxt = async (req, res, next) => {
     lines.push('A: We offer a 3-day return/replacement window after delivery for transit damage, manufacturing defects, or wrong items. A continuous, uncut unboxing video showing the sealed parcel is mandatory to approve claims.');
     lines.push('');
     lines.push('**Q: What is the Minimum Order Quantity (MOQ) for B2B wholesale orders?**');
-    lines.push('A: B2B wholesale pricing starts at an MOQ of 10 units, covering corporate gifts, devotional bulk decor, Corrugated Box, and Fresh Wrap supplies.');
+    lines.push('A: B2B wholesale pricing includes pre-configured Pack Options across corporate gifts, devotional bulk decor, Corrugated Box, Fresh Wrap, Fridge Magnet, and MDF Board supplies.');
     lines.push('');
     lines.push('**Q: How do B2B customers get a GST tax invoice?**');
     lines.push('A: After or while placing a bulk order, simply message your company name and GSTIN to our Wholesale Desk on WhatsApp (+91 70149 45523) to receive your GST invoice.');
