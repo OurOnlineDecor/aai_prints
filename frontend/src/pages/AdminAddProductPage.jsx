@@ -43,6 +43,7 @@ import {
   fetchCustomProducts,
   fetchCustomizableCategories,
   createCustomProduct,
+  updateCustomProduct,
   deleteCustomProduct,
 } from '../services/customProductService';
 import { CUSTOMIZABLE_CATEGORIES } from '../data/navigationConfig';
@@ -51,6 +52,7 @@ import {
   updateOrderStatusAdmin,
 } from '../services/orderService';
 import AdminEditProductModal from '../components/AdminEditProductModal';
+import VariantsEditor from '../components/VariantsEditor';
 import SeoHead from '../components/SeoHead';
 import './AdminAddProductPage.css';
 
@@ -170,10 +172,29 @@ export default function AdminAddProductPage({
   const [customManualUrl, setCustomManualUrl] = useState('');
   const [isUploadingCustomImages, setIsUploadingCustomImages] = useState(false);
   const [customUploadError, setCustomUploadError] = useState(null);
+  const [customHasVariants, setCustomHasVariants] = useState(false);
+  const [customVariants, setCustomVariants] = useState([
+    { name: '', size: '', material: '', price: '', originalPrice: '', stock: '10' },
+  ]);
   const [isSubmittingCustom, setIsSubmittingCustom] = useState(false);
   const customFileInputRef = useRef(null);
   const [draggedCustomImageIdx, setDraggedCustomImageIdx] = useState(null);
   const [dragOverCustomImageIdx, setDragOverCustomImageIdx] = useState(null);
+
+  // Edit Custom Product modal state
+  const [editingCustomProduct, setEditingCustomProduct] = useState(null);
+  const [editCustomForm, setEditCustomForm] = useState({
+    name: '',
+    category: '',
+    price: '',
+    originalPrice: '',
+    whatsappNumber: '917014945523',
+    requirements: '',
+    description: '',
+  });
+  const [editCustomHasVariants, setEditCustomHasVariants] = useState(false);
+  const [editCustomVariants, setEditCustomVariants] = useState([]);
+  const [isUpdatingCustom, setIsUpdatingCustom] = useState(false);
 
   // Load Custom Products
   const loadCustomProducts = async () => {
@@ -489,6 +510,9 @@ export default function AdminAddProductPage({
       const selectedCatObj = customCategoriesList.find(
         (c) => c.name === customCategory || c._id === customCategory
       );
+      const formattedCustomVariants = customHasVariants
+        ? formatVariantsForApi(customVariants, Number(customPrice) || 0, customOriginalPrice ? Number(customOriginalPrice) : null)
+        : [];
       const payload = {
         name: customName.trim(),
         requirements: customRequirements.trim(),
@@ -497,6 +521,8 @@ export default function AdminAddProductPage({
         categoryRef: selectedCatObj ? selectedCatObj._id : undefined,
         price: customPrice ? Number(customPrice) : 0,
         originalPrice: customOriginalPrice ? Number(customOriginalPrice) : null,
+        hasVariants: Boolean(customHasVariants && formattedCustomVariants.length > 0),
+        variants: formattedCustomVariants,
         whatsappNumber: customWhatsAppNumber.trim() || '917014945523',
         description: customDescription.trim(),
       };
@@ -519,6 +545,10 @@ export default function AdminAddProductPage({
       setCustomImages([]);
       setCustomManualUrl('');
       setCustomUploadError(null);
+      setCustomHasVariants(false);
+      setCustomVariants([
+        { name: '', size: '', material: '', price: '', originalPrice: '', stock: '10' },
+      ]);
 
       // Refresh list
       await loadCustomProducts();
@@ -533,6 +563,85 @@ export default function AdminAddProductPage({
       setFeedback({ type: 'error', message: msg });
     } finally {
       setIsSubmittingCustom(false);
+    }
+  };
+
+  const handleOpenEditCustomModal = (p) => {
+    setEditingCustomProduct(p);
+    setEditCustomForm({
+      name: p.name || '',
+      category: p.category || p.categoryRef?.name || CUSTOMIZABLE_CATEGORIES[0],
+      price: p.price != null ? String(p.price) : '',
+      originalPrice: p.originalPrice != null ? String(p.originalPrice) : '',
+      whatsappNumber: p.whatsappNumber || '917014945523',
+      requirements: p.requirements || '',
+      description: p.description || '',
+    });
+    const existingVars = Array.isArray(p.variants) ? p.variants : [];
+    setEditCustomHasVariants(existingVars.length > 0);
+    setEditCustomVariants(
+      existingVars.length > 0
+        ? existingVars.map((v) => ({
+            _id: v._id,
+            name: v.name || v.label || '',
+            size: v.attributes?.size || '',
+            material: v.attributes?.material || '',
+            price: v.price != null ? String(v.price) : '',
+            originalPrice: v.originalPrice != null ? String(v.originalPrice) : '',
+            stock: v.stock != null ? String(v.stock) : '10',
+          }))
+        : [{ name: '', size: '', material: '', price: p.price != null ? String(p.price) : '', originalPrice: '', stock: '10' }]
+    );
+  };
+
+  const handleSaveEditCustomProduct = async (e) => {
+    e.preventDefault();
+    if (!editingCustomProduct) return;
+    if (!editCustomForm.name.trim() || !editCustomForm.requirements.trim()) {
+      setFeedback({ type: 'error', message: 'Product Name and Requirements are required.' });
+      return;
+    }
+
+    try {
+      setIsUpdatingCustom(true);
+      const selectedCatObj = customCategoriesList.find(
+        (c) => c.name === editCustomForm.category || c._id === editCustomForm.category
+      );
+      const baseP = Number(editCustomForm.price) || 0;
+      const origP = editCustomForm.originalPrice ? Number(editCustomForm.originalPrice) : null;
+      const formattedCustomVariants = editCustomHasVariants
+        ? formatVariantsForApi(editCustomVariants, baseP, origP)
+        : [];
+
+      const payload = {
+        name: editCustomForm.name.trim(),
+        category: selectedCatObj ? selectedCatObj.name : editCustomForm.category,
+        categoryRef: selectedCatObj ? selectedCatObj._id : undefined,
+        price: baseP,
+        originalPrice: origP,
+        whatsappNumber: editCustomForm.whatsappNumber.trim() || '917014945523',
+        requirements: editCustomForm.requirements.trim(),
+        description: editCustomForm.description.trim(),
+        hasVariants: Boolean(editCustomHasVariants && formattedCustomVariants.length > 0),
+        variants: formattedCustomVariants,
+      };
+
+      const targetId = editingCustomProduct._id || editingCustomProduct.id;
+      const updated = await updateCustomProduct(targetId, payload);
+      setFeedback({
+        type: 'success',
+        message: `Customization product "${updated?.name || editCustomForm.name}" updated successfully!`,
+      });
+      setEditingCustomProduct(null);
+      await loadCustomProducts();
+    } catch (err) {
+      const msg =
+        err.data?.errors?.length
+          ? err.data.errors.map((item) => item.message).join('. ')
+          : err.data?.message || err.message || 'Failed to update customization product.';
+      setFeedback({ type: 'error', message: msg });
+    } finally {
+      setIsUpdatingCustom(false);
     }
   };
 
@@ -802,30 +911,55 @@ export default function AdminAddProductPage({
     }
   };
 
-  // ── Variants Handlers ──
-  const addVariantRow = () => {
-    setVariants([
-      ...variants,
+  // ── Shared Variant Helpers ──
+  const formatVariantsForApi = (list, fallbackPrice = 0, fallbackOrig = null) =>
+    (list || [])
+      .filter((v) => v.name && v.name.trim() !== '')
+      .map((v) => {
+        const clean = {
+          name: v.name.trim(),
+          label: v.name.trim(),
+          price: Number(v.price) || fallbackPrice,
+          originalPrice: v.originalPrice ? Number(v.originalPrice) : fallbackOrig,
+          stock: v.stock !== '' && v.stock != null ? Number(v.stock) : 10,
+          attributes: {
+            size: v.size || '',
+            material: v.material || '',
+          },
+        };
+        if (v._id) clean._id = v._id;
+        return clean;
+      });
+
+  const addVariantToSetter = (setter, fallbackPrice = '', fallbackOrig = '') => {
+    setter((prev) => [
+      ...prev,
       {
         name: '',
         size: '',
         material: '',
-        price: basePrice || '',
-        originalPrice: originalPrice || '',
+        price: fallbackPrice || '',
+        originalPrice: fallbackOrig || '',
         stock: '10',
       },
     ]);
   };
 
-  const updateVariantRow = (index, field, value) => {
-    const copy = [...variants];
-    copy[index][field] = value;
-    setVariants(copy);
+  const updateVariantInSetter = (setter, index, field, value) => {
+    setter((prev) =>
+      prev.map((row, idx) => (idx === index ? { ...row, [field]: value } : row))
+    );
   };
 
-  const removeVariantRow = (index) => {
-    setVariants(variants.filter((_, i) => i !== index));
+  const removeVariantInSetter = (setter, index) => {
+    setter((prev) => prev.filter((_, i) => i !== index));
   };
+
+  // ── Variants Handlers ──
+  const addVariantRow = () => addVariantToSetter(setVariants, basePrice, originalPrice);
+  const updateVariantRow = (index, field, value) =>
+    updateVariantInSetter(setVariants, index, field, value);
+  const removeVariantRow = (index) => removeVariantInSetter(setVariants, index);
 
   // ── Badge Handlers ──
   const toggleBadge = (badgeName) => {
@@ -1844,115 +1978,15 @@ export default function AdminAddProductPage({
               </div>
 
               {/* ── Card Section 5: Variants ── */}
-              <div className="form-section-box">
-                <div className="variant-toggle-row">
-                  <label className="checkbox-label">
-                    <input
-                      type="checkbox"
-                      checked={hasVariants}
-                      onChange={(e) => setHasVariants(e.target.checked)}
-                    />
-                    <strong style={{ fontSize: '15px' }}>
-                      This product has multiple sizes, framing options, or finishes (Variants)
-                    </strong>
-                  </label>
-                </div>
-
-                {hasVariants && (
-                  <div className="variants-editor-wrap">
-                    <p className="field-hint" style={{ marginBottom: '14px' }}>
-                      Configure dimensions, materials, and specific prices for customer selection.
-                    </p>
-
-                    <div className="variants-table-wrap">
-                      <table className="variants-table">
-                        <thead>
-                          <tr>
-                            <th style={{ width: '32%' }}>Variant Name *</th>
-                            <th style={{ width: '18%' }}>Size</th>
-                            <th style={{ width: '18%' }}>Material</th>
-                            <th style={{ width: '16%' }}>Price (₹) *</th>
-                            <th style={{ width: '12%' }}>Stock</th>
-                            <th style={{ width: '4%' }}></th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {variants.map((v, i) => (
-                            <tr key={i}>
-                              <td>
-                                <input
-                                  type="text"
-                                  className="form-input table-input"
-                                  placeholder="e.g. 18x24 inches / Teak Frame"
-                                  value={v.name}
-                                  onChange={(e) => updateVariantRow(i, 'name', e.target.value)}
-                                  required
-                                />
-                              </td>
-                              <td>
-                                <input
-                                  type="text"
-                                  className="form-input table-input"
-                                  placeholder="18x24 in"
-                                  value={v.size}
-                                  onChange={(e) => updateVariantRow(i, 'size', e.target.value)}
-                                />
-                              </td>
-                              <td>
-                                <input
-                                  type="text"
-                                  className="form-input table-input"
-                                  placeholder="Teak Wood"
-                                  value={v.material}
-                                  onChange={(e) => updateVariantRow(i, 'material', e.target.value)}
-                                />
-                              </td>
-                              <td>
-                                <input
-                                  type="number"
-                                  className="form-input table-input"
-                                  placeholder={basePrice || '1499'}
-                                  value={v.price}
-                                  onChange={(e) => updateVariantRow(i, 'price', e.target.value)}
-                                  required
-                                />
-                              </td>
-                              <td>
-                                <input
-                                  type="number"
-                                  className="form-input table-input"
-                                  placeholder="10"
-                                  value={v.stock}
-                                  onChange={(e) => updateVariantRow(i, 'stock', e.target.value)}
-                                />
-                              </td>
-                              <td style={{ textAlign: 'center' }}>
-                                <button
-                                  type="button"
-                                  className="variant-del-btn"
-                                  onClick={() => removeVariantRow(i)}
-                                  title="Delete variant"
-                                >
-                                  ✕
-                                </button>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-
-                    <button
-                      type="button"
-                      className="admin-btn-secondary"
-                      style={{ marginTop: '14px' }}
-                      onClick={addVariantRow}
-                    >
-                      + Add Another Variant
-                    </button>
-                  </div>
-                )}
-              </div>
+              <VariantsEditor
+                hasVariants={hasVariants}
+                onToggle={setHasVariants}
+                variants={variants}
+                onAdd={addVariantRow}
+                onUpdate={updateVariantRow}
+                onRemove={removeVariantRow}
+                pricePlaceholder={basePrice || '1499'}
+              />
 
               {/* ── Form Submit Actions ── */}
               <div className="form-submit-actions">
@@ -2142,6 +2176,11 @@ export default function AdminAddProductPage({
                                   <span className="product-cell-name">{p.name}</span>
                                   <div className="product-cell-sub">
                                     <span className="product-cell-slug">/{p.slug}</span>
+                                    {Array.isArray(p.variants) && p.variants.length > 0 && (
+                                      <span className="variant-chip multi" style={{ marginLeft: 6 }}>
+                                        {p.variants.length} Variations
+                                      </span>
+                                    )}
                                     {p.whatsappNumber && (
                                       <span className="custom-wa-pill">
                                         <MessageSquare size={11} /> +{p.whatsappNumber}
@@ -2176,6 +2215,14 @@ export default function AdminAddProductPage({
 
                               <td>
                                 <div className="table-actions-cell">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenEditCustomModal(p)}
+                                    className="admin-action-btn edit"
+                                    title="Edit customization product & variations"
+                                  >
+                                    <Pencil size={15} />
+                                  </button>
                                   <a
                                     href={`/custom/${p.slug}`}
                                     target="_blank"
@@ -2581,6 +2628,21 @@ export default function AdminAddProductPage({
                       className="form-textarea"
                     />
                   </div>
+
+                  {/* Section 6: Custom Product Variations */}
+                  <VariantsEditor
+                    hasVariants={customHasVariants}
+                    onToggle={setCustomHasVariants}
+                    variants={customVariants}
+                    onAdd={() => addVariantToSetter(setCustomVariants, customPrice, customOriginalPrice)}
+                    onUpdate={(idx, field, val) =>
+                      updateVariantInSetter(setCustomVariants, idx, field, val)
+                    }
+                    onRemove={(idx) => removeVariantInSetter(setCustomVariants, idx)}
+                    pricePlaceholder={customPrice || '999'}
+                    toggleLabel="This customizable product has variations (Sizes, Finishes, or Material Options)"
+                    hint="Add optional custom sizes, finishes, or packs with variation-specific prices."
+                  />
 
                   {/* Submit Actions */}
                   <div className="form-submit-actions">
@@ -3026,6 +3088,183 @@ export default function AdminAddProductPage({
             if (onProductDeleted) onProductDeleted(deletedId);
           }}
         />
+      )}
+
+      {/* ════ EDIT CUSTOMIZATION PRODUCT MODAL ════ */}
+      {editingCustomProduct && (
+        <div
+          className="admin-order-modal-backdrop"
+          onClick={() => setEditingCustomProduct(null)}
+        >
+          <div
+            className="admin-order-modal-content"
+            style={{ maxWidth: '820px', maxHeight: '90vh', overflowY: 'auto' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="admin-order-modal-header">
+              <div>
+                <h3>Edit Customization Product</h3>
+                <span style={{ fontSize: '12px', color: '#64748b' }}>
+                  /{editingCustomProduct.slug}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="modal-close-btn"
+                onClick={() => setEditingCustomProduct(null)}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEditCustomProduct}>
+              <div className="admin-order-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div className="form-grid-2">
+                  <div className="form-field">
+                    <label>Product Name *</label>
+                    <input
+                      type="text"
+                      required
+                      className="form-input"
+                      value={editCustomForm.name}
+                      onChange={(e) =>
+                        setEditCustomForm((prev) => ({ ...prev, name: e.target.value }))
+                      }
+                    />
+                  </div>
+
+                  <div className="form-field">
+                    <label>Customization Category *</label>
+                    <select
+                      required
+                      className="form-select"
+                      value={editCustomForm.category}
+                      onChange={(e) =>
+                        setEditCustomForm((prev) => ({ ...prev, category: e.target.value }))
+                      }
+                    >
+                      {(customCategoriesList.length > 0
+                        ? customCategoriesList
+                        : CUSTOMIZABLE_CATEGORIES.map((n) => ({ _id: n, name: n }))
+                      ).map((cat) => (
+                        <option key={cat._id || cat.name} value={cat.name}>
+                          {cat.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="form-field">
+                    <label>Base / Starting Price (₹)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      className="form-input"
+                      value={editCustomForm.price}
+                      onChange={(e) =>
+                        setEditCustomForm((prev) => ({ ...prev, price: e.target.value }))
+                      }
+                    />
+                  </div>
+
+                  <div className="form-field">
+                    <label>Original MRP Price (₹)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      className="form-input"
+                      value={editCustomForm.originalPrice}
+                      onChange={(e) =>
+                        setEditCustomForm((prev) => ({ ...prev, originalPrice: e.target.value }))
+                      }
+                    />
+                  </div>
+
+                  <div className="form-field full-width">
+                    <label>WhatsApp Order Number *</label>
+                    <input
+                      type="text"
+                      required
+                      className="form-input"
+                      value={editCustomForm.whatsappNumber}
+                      onChange={(e) =>
+                        setEditCustomForm((prev) => ({ ...prev, whatsappNumber: e.target.value }))
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div className="form-field">
+                  <label>Product Requirements *</label>
+                  <textarea
+                    rows={4}
+                    required
+                    className="form-textarea"
+                    value={editCustomForm.requirements}
+                    onChange={(e) =>
+                      setEditCustomForm((prev) => ({ ...prev, requirements: e.target.value }))
+                    }
+                  />
+                </div>
+
+                <div className="form-field">
+                  <label>Description</label>
+                  <textarea
+                    rows={3}
+                    className="form-textarea"
+                    value={editCustomForm.description}
+                    onChange={(e) =>
+                      setEditCustomForm((prev) => ({ ...prev, description: e.target.value }))
+                    }
+                  />
+                </div>
+
+                <VariantsEditor
+                  hasVariants={editCustomHasVariants}
+                  onToggle={setEditCustomHasVariants}
+                  variants={editCustomVariants}
+                  onAdd={() =>
+                    addVariantToSetter(
+                      setEditCustomVariants,
+                      editCustomForm.price,
+                      editCustomForm.originalPrice
+                    )
+                  }
+                  onUpdate={(idx, field, val) =>
+                    updateVariantInSetter(setEditCustomVariants, idx, field, val)
+                  }
+                  onRemove={(idx) => removeVariantInSetter(setEditCustomVariants, idx)}
+                  pricePlaceholder={editCustomForm.price || '999'}
+                  toggleLabel="Enable Variations for this Custom Product"
+                />
+              </div>
+
+              <div className="admin-order-modal-footer">
+                <button
+                  type="button"
+                  className="admin-btn-secondary"
+                  onClick={() => setEditingCustomProduct(null)}
+                  disabled={isUpdatingCustom}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="admin-btn-primary"
+                  disabled={isUpdatingCustom}
+                >
+                  {isUpdatingCustom ? (
+                    <>
+                      <Loader2 size={15} className="spin-anim" /> Saving Changes...
+                    </>
+                  ) : (
+                    'Save Custom Product'
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

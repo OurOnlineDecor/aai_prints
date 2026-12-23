@@ -32,7 +32,12 @@ const getCategories = async (req, res, next) => {
     const customFilter =
       isCustomizable === 'all' || isBulk === 'all'
         ? {}
-        : { isCustomizable: { $ne: true }, isBulk: { $ne: true } };
+        : {
+            $or: [
+              { isRetail: true },
+              { isCustomizable: { $ne: true }, isBulk: { $ne: true } },
+            ],
+          };
 
     if (flat === 'true') {
       const categories = await Category.find({ isActive: true, ...customFilter }).sort({ order: 1, name: 1 });
@@ -79,7 +84,7 @@ const getCategoryBySlug = async (req, res, next) => {
 // @access  Private/Admin
 const createCategory = async (req, res, next) => {
   try {
-    const { name, description, image, parentCategory, order, isCustomizable, isBulk } = req.body;
+    const { name, description, image, parentCategory, order, isCustomizable, isBulk, isRetail } = req.body;
 
     const slug = slugify(name);
     const existing = await Category.findOne({ slug });
@@ -95,7 +100,8 @@ const createCategory = async (req, res, next) => {
       parentCategory: parentCategory || null,
       order: order || 0,
       isCustomizable: Boolean(isCustomizable),
-      isBulk: Boolean(isBulk)
+      isBulk: Boolean(isBulk),
+      isRetail: Boolean(isRetail)
     });
 
     return ApiResponse.send(res, 201, { category }, 'Category created successfully');
@@ -109,7 +115,7 @@ const createCategory = async (req, res, next) => {
 // @access  Private/Admin
 const updateCategory = async (req, res, next) => {
   try {
-    const { name, description, image, parentCategory, order, isActive, isCustomizable, isBulk } = req.body;
+    const { name, description, image, parentCategory, order, isActive, isCustomizable, isBulk, isRetail } = req.body;
     const category = await Category.findById(req.params.id);
 
     if (!category) {
@@ -126,6 +132,7 @@ const updateCategory = async (req, res, next) => {
     if (order !== undefined) category.order = order;
     if (isCustomizable !== undefined) category.isCustomizable = Boolean(isCustomizable);
     if (isBulk !== undefined) category.isBulk = Boolean(isBulk);
+    if (isRetail !== undefined) category.isRetail = Boolean(isRetail);
     if (isActive !== undefined) category.isActive = isActive;
 
     await category.save();

@@ -35,6 +35,7 @@ export const CATEGORY_TO_PARENT_NAV = {
   'wall clocks': 'WALL DECOR',
   'framed art': 'WALL DECOR',
   'framed wall art': 'WALL DECOR',
+  'mdf board': 'WALL DECOR',
 
   // Festive
   'festive': 'FESTIVE',
@@ -146,6 +147,7 @@ export const navLinks = [
     children: [
       { label: 'Wall Clocks', href: '/shop?category=Wall%20Clocks', category: 'Wall Clocks' },
       { label: 'Framed Art', href: '/shop?category=Framed%20Art', category: 'Framed Art' },
+      { label: 'MDF Board', href: '/shop?category=MDF%20Board', category: 'MDF Board' },
     ]
   },
   {

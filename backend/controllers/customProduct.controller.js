@@ -4,6 +4,49 @@ const ApiError = require('../utils/apiError.util');
 const ApiResponse = require('../utils/apiResponse.util');
 const slugify = require('../utils/slugify.util');
 
+const sanitizeCustomVariants = (rawVariants, fallbackPrice = 0) => {
+  if (!Array.isArray(rawVariants)) return [];
+  return rawVariants
+    .filter((v) => v && String(v.name || v.label || '').trim())
+    .map((v) => {
+      const name = String(v.name || v.label).trim();
+      const label = v.label && String(v.label).trim() ? String(v.label).trim() : name;
+      const numericPrice =
+        v.price != null && v.price !== '' && !isNaN(Number(v.price))
+          ? Math.max(0, Number(v.price))
+          : Math.max(0, Number(fallbackPrice) || 0);
+      const numericOrig =
+        v.originalPrice != null && v.originalPrice !== '' && !isNaN(Number(v.originalPrice))
+          ? Math.max(0, Number(v.originalPrice))
+          : null;
+      const stockVal =
+        v.stock != null && v.stock !== '' && !isNaN(Number(v.stock))
+          ? Math.max(0, parseInt(v.stock, 10))
+          : 10;
+
+      const clean = {
+        sku: v.sku ? String(v.sku).trim() : '',
+        name,
+        label,
+        attributes: {
+          size: v.attributes?.size ?? v.size ?? '',
+          finish: v.attributes?.finish ?? v.finish ?? '',
+          color: v.attributes?.color ?? v.color ?? '',
+          material: v.attributes?.material ?? v.material ?? '',
+        },
+        price: numericPrice,
+        originalPrice: numericOrig,
+        stock: stockVal,
+        inStock: stockVal > 0,
+        image: v.image || null,
+      };
+      if (v._id && /^[0-9a-fA-F]{24}$/.test(String(v._id))) {
+        clean._id = v._id;
+      }
+      return clean;
+    });
+};
+
 // Helper to escape user search queries and prevent ReDoS
 const escapeRegex = (str) => str.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
 
@@ -137,6 +180,8 @@ const createCustomProduct = async (req, res, next) => {
       description,
       whatsappNumber,
       order,
+      hasVariants,
+      variants,
     } = req.body;
 
     if (!name || !requirements) {
@@ -159,6 +204,16 @@ const createCustomProduct = async (req, res, next) => {
       slug = `${slug}-${Date.now().toString().slice(-4)}`;
     }
 
+    const baseNumericPrice = Number(price) || 0;
+    const cleanVariants = hasVariants === false ? [] : sanitizeCustomVariants(variants, baseNumericPrice);
+    const resolvedHasVariants = cleanVariants.length > 0;
+    const effectiveBasePrice =
+      baseNumericPrice > 0
+        ? baseNumericPrice
+        : resolvedHasVariants
+        ? cleanVariants[0].price
+        : 0;
+
     const customProduct = await CustomProduct.create({
       name,
       slug,
@@ -166,8 +221,10 @@ const createCustomProduct = async (req, res, next) => {
       requirements,
       categoryRef: catDoc._id,
       category: catDoc.name,
-      price: Number(price) || 0,
+      price: effectiveBasePrice,
       originalPrice: originalPrice ? Number(originalPrice) : null,
+      hasVariants: resolvedHasVariants,
+      variants: cleanVariants,
       description: description || '',
       whatsappNumber: whatsappNumber || '917014945523',
       order: Number(order) || 0,
@@ -213,6 +270,18 @@ const updateCustomProduct = async (req, res, next) => {
       }
       updates.categoryRef = catDoc._id;
       updates.category = catDoc.name;
+    }
+
+    if (updates.variants !== undefined || updates.hasVariants !== undefined) {
+      const cleanVariants =
+        updates.hasVariants === false
+          ? []
+          : sanitizeCustomVariants(updates.variants, updates.price ?? 0);
+      updates.variants = cleanVariants;
+      updates.hasVariants = cleanVariants.length > 0;
+      if ((updates.price == null || Number(updates.price) === 0) && cleanVariants.length > 0) {
+        updates.price = cleanVariants[0].price;
+      }
     }
 
     const customProduct = await CustomProduct.findByIdAndUpdate(id, updates, {

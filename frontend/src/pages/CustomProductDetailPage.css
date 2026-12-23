@@ -301,6 +301,84 @@
   margin: 0 0 26px;
 }
 
+/* Variations Selector */
+.custom-variants-section {
+  margin: 0 0 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.custom-variants-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.custom-variants-label {
+  font-family: var(--font-body, 'Montserrat', sans-serif);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary, #39332E);
+}
+
+.custom-variants-selected {
+  font-family: var(--font-body, 'Montserrat', sans-serif);
+  font-size: 12.5px;
+  color: #6E5A47;
+}
+
+.custom-variants-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.custom-variant-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 14px;
+  background: #FFFFFF;
+  border: 1.5px solid rgba(210, 185, 140, 0.45);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  text-align: left;
+  font-family: var(--font-body, 'Montserrat', sans-serif);
+}
+
+.custom-variant-chip:hover {
+  border-color: var(--gold, #D2B98C);
+  background: #FAF7F2;
+}
+
+.custom-variant-chip.active {
+  border-color: #9A7426;
+  background: rgba(210, 185, 140, 0.16);
+  box-shadow: 0 3px 10px rgba(154, 116, 38, 0.14);
+}
+
+.custom-variant-chip-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary, #39332E);
+}
+
+.custom-variant-chip-attr {
+  font-size: 11px;
+  color: #857A70;
+}
+
+.custom-variant-chip-price {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #9A7426;
+}
+
 .custom-product-desc {
   font-family: var(--font-body, 'Montserrat', sans-serif);
   font-size: 14px;

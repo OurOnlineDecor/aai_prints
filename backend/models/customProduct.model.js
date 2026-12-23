@@ -1,5 +1,64 @@
 const mongoose = require('mongoose');
 
+const customVariantSchema = new mongoose.Schema(
+  {
+    sku: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    name: {
+      type: String,
+      required: [true, 'Variant name is required'],
+      trim: true,
+    },
+    label: {
+      type: String,
+      trim: true,
+    },
+    attributes: {
+      size: { type: String, trim: true },
+      finish: { type: String, trim: true },
+      color: { type: String, trim: true },
+      material: { type: String, trim: true },
+    },
+    price: {
+      type: Number,
+      required: [true, 'Variant price is required'],
+      min: [0, 'Price cannot be negative'],
+    },
+    originalPrice: {
+      type: Number,
+      min: [0, 'Original price cannot be negative'],
+      default: null,
+    },
+    stock: {
+      type: Number,
+      default: 10,
+      min: [0, 'Stock cannot be negative'],
+    },
+    inStock: {
+      type: Boolean,
+      default: true,
+    },
+    image: {
+      type: String,
+      default: null,
+    },
+  },
+  {
+    _id: true,
+    timestamps: true,
+  }
+);
+
+customVariantSchema.pre('save', function () {
+  if (!this.label) {
+    this.label = this.name;
+  }
+  this.inStock = this.stock == null || this.stock > 0;
+});
+
 /**
  * ─────────────────────────────────────────────────────────────
  * Aai Prints — Customization Product Model
@@ -58,6 +117,18 @@ const customProductSchema = new mongoose.Schema(
       default: null,
       min: [0, 'Original price cannot be negative'],
     },
+    hasVariants: {
+      type: Boolean,
+      default: false,
+    },
+    variants: {
+      type: [customVariantSchema],
+      default: [],
+    },
+    defaultVariantId: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+    },
     description: {
       type: String,
       trim: true,
@@ -91,8 +162,8 @@ const customProductSchema = new mongoose.Schema(
 // Rely on Category documents with isCustomizable: true
 customProductSchema.pre('validate', async function () {
   const Category = mongoose.model('Category');
-  let catDoc = null;
 
+  let catDoc = null;
   if (this.categoryRef) {
     catDoc = await Category.findOne({
       _id: this.categoryRef,
@@ -100,13 +171,12 @@ customProductSchema.pre('validate', async function () {
       isActive: true,
     });
   } else if (this.category) {
-    const clean = String(this.category).trim();
-    const escaped = clean.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
+    const escaped = String(this.category).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     catDoc = await Category.findOne({
       isCustomizable: true,
       isActive: true,
       $or: [
-        { slug: clean.toLowerCase() },
+        { slug: String(this.category).trim().toLowerCase() },
         { name: { $regex: new RegExp(`^${escaped}$`, 'i') } },
       ],
     });
@@ -117,10 +187,14 @@ customProductSchema.pre('validate', async function () {
       'categoryRef',
       'Product category must reference an active customizable category in the database.'
     );
-  } else {
-    this.categoryRef = catDoc._id;
-    this.category = catDoc.name;
+    return;
   }
+
+  this.categoryRef = catDoc._id;
+  this.category = catDoc.name;
 });
+
+customProductSchema.index({ isActive: 1, isDeleted: 1, category: 1, order: 1 });
+customProductSchema.index({ name: 'text', description: 'text', requirements: 'text' });
 
 module.exports = mongoose.model('CustomProduct', customProductSchema);

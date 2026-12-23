@@ -64,7 +64,7 @@ const getSitemapXml = async (req, res, next) => {
         .select('slug name images updatedAt')
         .sort({ updatedAt: -1 })
         .lean(),
-      Category.find({ isActive: true, isBulk: { $ne: true } })
+      Category.find({ isActive: true, $or: [{ isRetail: true }, { isBulk: { $ne: true } }] })
         .select('name slug isCustomizable updatedAt')
         .sort({ order: 1, name: 1 })
         .lean(),
@@ -226,12 +226,12 @@ const getLlmsFullTxt = async (req, res, next) => {
         .limit(60)
         .lean(),
       Category.find({ isActive: true })
-        .select('name isCustomizable isBulk description')
+        .select('name isCustomizable isBulk isRetail description')
         .sort({ order: 1, name: 1 })
         .lean(),
     ]);
 
-    const storefrontCategories = categories.filter((c) => !c.isBulk && !c.isCustomizable);
+    const storefrontCategories = categories.filter((c) => c.isRetail || (!c.isBulk && !c.isCustomizable));
     const customCategories = categories.filter((c) => c.isCustomizable);
     const bulkCategories = categories.filter((c) => c.isBulk);
 

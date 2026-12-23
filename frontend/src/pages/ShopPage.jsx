@@ -146,15 +146,26 @@ export default function ShopPage({
 
   // Normalize customProducts into standard product shape for shop catalog display
   const normalizedCustomProducts = useMemo(() => {
-    return (customProducts || []).map((cp) => ({
-      ...cp,
-      id: cp._id || cp.id || cp.slug,
-      image: (Array.isArray(cp.images) && cp.images[0]) || cp.image || '',
-      category: cp.category || cp.categoryRef?.name || 'Personalized',
-      rating: cp.rating || 4.9,
-      reviews: getDisplayReviewCount(cp),
-      isCustomProduct: true,
-    }));
+    return (customProducts || []).map((cp) => {
+      const variants = Array.isArray(cp.variants) ? cp.variants : [];
+      const resolvedPrice =
+        Number(cp.price || 0) > 0
+          ? Number(cp.price)
+          : variants[0]?.price != null
+          ? Number(variants[0].price)
+          : 0;
+      return {
+        ...cp,
+        id: cp._id || cp.id || cp.slug,
+        price: resolvedPrice,
+        variants,
+        image: (Array.isArray(cp.images) && cp.images[0]) || cp.image || '',
+        category: cp.category || cp.categoryRef?.name || 'Personalized',
+        rating: cp.rating || 4.9,
+        reviews: getDisplayReviewCount(cp),
+        isCustomProduct: true,
+      };
+    });
   }, [customProducts]);
 
   // Combine standard products and custom items
@@ -168,6 +179,7 @@ export default function ShopPage({
     products.forEach((p) => {
       if (p.category) cats.add(p.category);
     });
+    cats.add('MDF Board');
     cats.add('Personalized');
     return ['All', ...Array.from(cats)];
   }, [products]);
@@ -303,7 +315,8 @@ export default function ShopPage({
             cat === 'framed wall art' ||
             cat === 'wall clocks' ||
             cat === 'wall hangings' ||
-            cat === 'backlit led frames'
+            cat === 'backlit led frames' ||
+            cat === 'mdf board'
           );
         }
 

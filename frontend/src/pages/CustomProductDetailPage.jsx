@@ -30,6 +30,7 @@ export default function CustomProductDetailPage({
   const [isLoading, setIsLoading] = useState(!propProduct && Boolean(slug));
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [customerNotes, setCustomerNotes] = useState('');
+  const [selectedVariant, setSelectedVariant] = useState(null);
   const [isCopied, setIsCopied] = useState(false);
   const [isZoomed, setIsZoomed] = useState(false);
 
@@ -113,6 +114,11 @@ export default function CustomProductDetailPage({
   useEffect(() => {
     setActiveImageIndex(0);
     setCustomerNotes('');
+    if (Array.isArray(product?.variants) && product.variants.length > 0) {
+      setSelectedVariant(product.variants[0]);
+    } else {
+      setSelectedVariant(null);
+    }
   }, [product]);
 
   if (isLoading) {
@@ -154,7 +160,19 @@ export default function CustomProductDetailPage({
     }
   };
 
-  const whatsAppUrl = buildWhatsAppOrderUrl(product, customerNotes);
+  const customVariants = Array.isArray(product.variants) ? product.variants : [];
+  const activePrice =
+    selectedVariant?.price != null && Number(selectedVariant.price) > 0
+      ? Number(selectedVariant.price)
+      : Number(product.price || 0);
+  const activeOriginalPrice =
+    selectedVariant?.originalPrice != null && Number(selectedVariant.originalPrice) > 0
+      ? Number(selectedVariant.originalPrice)
+      : product.originalPrice
+      ? Number(product.originalPrice)
+      : null;
+
+  const whatsAppUrl = buildWhatsAppOrderUrl(product, customerNotes, selectedVariant);
   const canonicalCustomPath = `/custom/${product.slug || slug}`;
   const customBreadcrumbs = [
     { name: 'Home', path: '/' },
@@ -178,10 +196,10 @@ export default function CustomProductDetailPage({
         image={images[0]}
         imageAlt={product.name}
         type="product"
-        price={product.price > 0 ? product.price : undefined}
+        price={activePrice > 0 ? activePrice : undefined}
         structuredData={[
           buildProductSchema(product, {
-            activePrice: product.price,
+            activePrice,
             activeInStock: true,
             canonicalPath: canonicalCustomPath,
             isCustom: true,
@@ -302,22 +320,75 @@ export default function CustomProductDetailPage({
             <h1 className="custom-product-name">{product.name}</h1>
 
             {/* Price (if specified) */}
-            {product.price > 0 && (
+            {activePrice > 0 && (
               <div className="custom-price-row">
-                <span className="custom-price-label">Starts at:</span>
-                <span className="custom-price-current">
-                  ₹{product.price.toLocaleString('en-IN')}
+                <span className="custom-price-label">
+                  {customVariants.length > 0 && !selectedVariant ? 'Starts at:' : 'Price:'}
                 </span>
-                {product.originalPrice && product.originalPrice > product.price && (
+                <span className="custom-price-current">
+                  ₹{activePrice.toLocaleString('en-IN')}
+                </span>
+                {activeOriginalPrice && activeOriginalPrice > activePrice && (
                   <span className="custom-price-original">
-                    ₹{product.originalPrice.toLocaleString('en-IN')}
+                    ₹{activeOriginalPrice.toLocaleString('en-IN')}
                   </span>
                 )}
-                {product.originalPrice && product.originalPrice > product.price && (
+                {activeOriginalPrice && activeOriginalPrice > activePrice && (
                   <span className="custom-discount-pill">
-                    {Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)}% OFF
+                    {Math.round(((activeOriginalPrice - activePrice) / activeOriginalPrice) * 100)}% OFF
                   </span>
                 )}
+              </div>
+            )}
+
+            {/* Variation Selector (only shown when product has variations) */}
+            {customVariants.length > 0 && (
+              <div className="custom-variants-section">
+                <div className="custom-variants-header">
+                  <span className="custom-variants-label">Available Variations / Options:</span>
+                  {selectedVariant && (
+                    <span className="custom-variants-selected">
+                      Selected: <strong>{selectedVariant.label || selectedVariant.name}</strong>
+                    </span>
+                  )}
+                </div>
+
+                <div className="custom-variants-list" role="radiogroup" aria-label="Product variations">
+                  {customVariants.map((v, idx) => {
+                    const vId = v._id || v.id || idx;
+                    const selId = selectedVariant?._id || selectedVariant?.id;
+                    const isSelected = selId
+                      ? String(vId) === String(selId)
+                      : (selectedVariant?.label || selectedVariant?.name) === (v.label || v.name);
+                    const vPrice = Number(v.price || 0);
+                    const attrHint = [v.attributes?.size, v.attributes?.material].filter(Boolean).join(' · ');
+
+                    return (
+                      <button
+                        key={vId}
+                        type="button"
+                        role="radio"
+                        aria-checked={isSelected}
+                        className={`custom-variant-chip ${isSelected ? 'active' : ''}`}
+                        onClick={() => {
+                          setSelectedVariant(v);
+                          if (v.image && images.length > 0) {
+                            const matchIdx = images.findIndex((img) => img === v.image);
+                            if (matchIdx > -1) setActiveImageIndex(matchIdx);
+                          }
+                        }}
+                      >
+                        <span className="custom-variant-chip-name">{v.label || v.name}</span>
+                        {attrHint && <span className="custom-variant-chip-attr">{attrHint}</span>}
+                        {vPrice > 0 && (
+                          <span className="custom-variant-chip-price">
+                            ₹{vPrice.toLocaleString('en-IN')}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
 

@@ -90,18 +90,30 @@ export async function deleteCustomProduct(id) {
 /**
  * Build pre-filled WhatsApp URL for instant custom ordering
  */
-export function buildWhatsAppOrderUrl(product, customerNotes = '') {
+export function buildWhatsAppOrderUrl(product, customerNotes = '', selectedVariant = null) {
   const phone = product?.whatsappNumber || import.meta.env.VITE_WHATSAPP_NUMBER || '917014945523';
   const cleanPhone = phone.replace(/[^0-9]/g, '');
 
   const siteOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://aaiprints.com';
   const productUrl = `${siteOrigin}/custom/${product?.slug || ''}`;
 
+  const activeVariantLabel = selectedVariant ? (selectedVariant.label || selectedVariant.name) : null;
+  const activePrice =
+    selectedVariant?.price != null && Number(selectedVariant.price) > 0
+      ? Number(selectedVariant.price)
+      : Number(product?.price || 0);
+
   let message = `Namaste Aai Prints Team, 🙏\n`;
   message += `I would like to place an order for the following customized product:\n\n`;
   message += `*Product:* ${product?.name || 'Custom Product'}\n`;
-  if (product?.price) {
-    message += `*Price:* ₹${product.price.toLocaleString('en-IN')}\n`;
+  if (activeVariantLabel) {
+    const attrs = [selectedVariant?.attributes?.size, selectedVariant?.attributes?.material]
+      .filter(Boolean)
+      .join(' · ');
+    message += `*Selected Option:* ${activeVariantLabel}${attrs ? ` (${attrs})` : ''}\n`;
+  }
+  if (activePrice > 0) {
+    message += `*Price:* ₹${activePrice.toLocaleString('en-IN')}\n`;
   }
   message += `*Product Link:* ${productUrl}\n\n`;
 

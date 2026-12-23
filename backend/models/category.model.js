@@ -43,6 +43,11 @@ const categorySchema = new mongoose.Schema(
       default: false,
       index: true
     },
+    isRetail: {
+      type: Boolean,
+      default: false,
+      index: true
+    },
     isActive: {
       type: Boolean,
       default: true
